@@ -1,0 +1,9 @@
+PYTHON_VERSION=3.13.17
+PYTHON_URL=https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip
+PYTHON_SHA256=9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38
+MPV_VERSION=20261111-git-bcde6b93cc
+MPV_URL=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-x86_64-20261111-git-bcde6b93cc.7z
+MPV_SHA256=f259b5fd4b5c395617c948a4fadcdf55bba1c5282fb7c13e88626b3f71072baf
+FFMPEG_VERSION=9.1-essentials
+FFMPEG_URL=https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip
+FFMPEG_SHA256=b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd

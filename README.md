@@ -62,6 +62,16 @@ Release packages are built with `packaging/linux/build.sh` (see `packaging/relea
 
 On Fedora, the full `ffmpeg` comes from RPM Fusion. On openSUSE, ffmpeg comes from the Packman repository.
 
+## Install on Windows
+
+Download `audioforge-player-<version>-windows.zip` from the Releases page, extract it and run `install.cmd` (or `install.ps1` in PowerShell). The package contains its own Python 3.13, mpv and FFmpeg, so nothing else needs to be installed. The installer copies the application to `%LOCALAPPDATA%\Programs\AudioForge Player`, creates Start menu and desktop shortcuts and registers an uninstall entry. Your data stays in `%APPDATA%\audioforge-player` and `%LOCALAPPDATA%\audioforge-player`.
+
+Options of `install.ps1`: `-InstallDir`, `-Autostart`, `-NoDesktopShortcut`, `-FirewallRule` (allows the phone interface on port 47662 for private networks; asks for administrator rights).
+
+The window uses the Microsoft Edge WebView2 runtime, included in current Windows 10 and 11. If it is missing, install it with `winget install --id Microsoft.EdgeWebView2Runtime --exact`; until then the player opens in your browser. Windows packages are not code signed, so SmartScreen warns on first launch. The audio visualizer, bit-perfect system volume, the "listen from anywhere" tunnel and audio analysis are not available on Windows yet.
+
+To remove it, use **Apps > Installed apps** or run `uninstall.ps1` from the installation folder; it asks separately whether to delete your data (default: keep).
+
 ## Run locally
 
 Install Python, mpv, and FFmpeg. The desktop launcher also requires GTK 3, WebKitGTK, and their Python GObject bindings. Use a Python version compatible with the pinned dependencies in `requirements.txt`.

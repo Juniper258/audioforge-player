@@ -87,6 +87,20 @@ terms, source obligations, and license compatibility for the actual distribution
   GStreamer plug-ins and codecs may impose additional terms.
 - [minisign](https://jedisct1.github.io/minisign/) (ISC) is an optional system program used to verify release signatures for updates. The player does not bundle it.
 
+## Windows package
+
+The Windows package bundles unmodified third-party binaries. The exact versions and SHA-256 hashes are listed in `runtime/COMPONENTS.txt` inside the package and pinned in `packaging/windows/runtime.lock`. Their license texts are copied to `runtime/licenses/`.
+
+- [Python](https://docs.python.org/3/license.html) 3.13 embeddable distribution (PSF License).
+- [mpv](https://github.com/shinchiro/mpv-winbuild-cmake) Windows build by shinchiro. These builds include GPL-licensed code (GPL-2.0-or-later, and the build links FFmpeg). Corresponding source code is available from the build project and from [mpv](https://github.com/mpv-player/mpv).
+- [FFmpeg](https://www.gyan.dev/ffmpeg/builds/) "essentials" build by gyan.dev, GPL-3.0-or-later. Source code and build configuration are available from the same page and from [FFmpeg](https://ffmpeg.org/download.html).
+- [pywebview](https://pywebview.flowrl.com/) (BSD-3-Clause), [pythonnet](https://pythonnet.github.io/) (MIT), clr-loader (MIT), pystray (LGPL-3.0-or-later), Bottle (MIT), proxy_tools (BSD), segno (BSD-3-Clause), Send2Trash (BSD-3-Clause), cffi (MIT-0) and pycparser (BSD-3-Clause).
+- `mojimoji` has no Windows wheel. The package ships a small replacement module with the same two functions, written on top of jaconv (MIT).
+
+The Microsoft Edge WebView2 runtime is not bundled. The installer tells the user how to install it with winget.
+
+Windows executables are not code signed. Windows SmartScreen shows a warning on first launch.
+
 ## Optional audio analysis
 
 [Essentia](https://essentia.upf.edu/licensing_information.html) is available under

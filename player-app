@@ -11,6 +11,17 @@ import urllib.request
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+if sys.platform == "win32":
+    HERE = os.path.dirname(os.path.realpath(__file__))
+    sys.path.insert(0, os.path.join(HERE, "player"))
+    import desktop_windows
+    import update_launcher
+    trial = os.environ.pop(update_launcher.TRIAL, "")
+    if not trial:
+        handed_off = update_launcher.handoff(Path(HERE), sys.argv[1:], 47661)
+        if handed_off is not None:
+            sys.exit(handed_off)
+    sys.exit(desktop_windows.main(Path(HERE), sys.argv[1:], trial))
 if os.environ.get("AF_GPU") == "1":
     os.environ.setdefault("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
 else:

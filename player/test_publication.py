@@ -20,7 +20,7 @@ REVIEWED_DATA_URLS = {
     "c0b589413a8fa7d454dbe022aab106ac521cf214b562681497d3a2555266b569",
 }
 PATTERN_TESTS = {"test_no_spotify_brand.py", "test_own_design.py", "test_publication.py"}
-TEXT_FILES = {".css", ".html", ".js", ".cjs", ".lua", ".md", ".py", ".sh", ".txt", ""}
+TEXT_FILES = {".css", ".html", ".js", ".cjs", ".lua", ".md", ".py", ".sh", ".txt", ".ps1", ".cmd", ".lock", ""}
 
 
 def test_recap_route_and_legacy_alias():
