@@ -16,6 +16,7 @@ own or are otherwise legally authorized to use. See
 ![Listening recap for all time](docs/screenshots/06-recap-all.png)
 
 <img src="docs/screenshots/m1-now-playing.png" alt="Phone interface showing the now playing screen" width="260">
+<img src="docs/screenshots/m2-lyrics.png" alt="Phone interface showing synchronized lyrics with the current line highlighted" width="260">
 
 The screenshots use a fictional library generated for the documentation.
 

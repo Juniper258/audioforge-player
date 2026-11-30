@@ -10,10 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 REVIEWED_ASSETS = {
     "player/web/icon.svg": "8533ffa58b7a667e28b0850049287735e8f12182573f7ef2de2cfcf69ad775ff",
     "docs/screenshots/01-home.png": "40f8991bff280a911ccedf68fa5ed6d07beb64c755b34513b5efd8fe3dfa86e8",
-    "docs/screenshots/03-album-dark.png": "ef8453e895fbb59fa32fc24c4fee54600a275211c83b627669004b2de0651f34",
-    "docs/screenshots/06-recap-all.png": "8467f6c93cb7965d40ebb8c37bd8ab2d47a9d30711714ae17705e0d56b2844eb",
+    "docs/screenshots/03-album-dark.png": "39364aad67ce69a7b598efa4a056de0cfe3f1a10aeff2d2dff246f724e717ac8",
+    "docs/screenshots/06-recap-all.png": "1650e599205e96dc55cff0a646a719481e4c7c92b64e0819a1205e57ee9a8ed0",
     "docs/screenshots/10-lyrics-dark.png": "c251e36bf3b53cccd4bcfc1e3cfe3ec2bfe6316910f79bbd00166598e5d60ad6",
-    "docs/screenshots/m1-now-playing.png": "351aefc8dc2b76d2232fe2f87ca3f88b514c0404095a01edc54f8f19f69ce8f8",
+    "docs/screenshots/m1-now-playing.png": "b6e25d478bf382f7fcf8f906ca0ec4f5221381eecd3abcf73e94aaa223d21a5d",
+    "docs/screenshots/m2-lyrics.png": "a42e64e005cb1398764e24afd41e329edd500521ed99f145383915c42340992b",
     "player/web/apple-touch-icon.png": "bdd82fcc0cdbf8d17c71c8d2aeb0b83bdbb30098bded69f85a930c0321986d7a",
 }
 REVIEWED_DATA_URLS = {
