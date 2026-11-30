@@ -1,6 +1,6 @@
 # Releasing
 
-`packaging/release.sh` builds every package into `~/Escritorio/audioforge-releases` (or the directory passed as first argument), writes `SHA256SUMS` and signs the update archives with minisign when a key is available. It never creates a GitHub release or a tag.
+`packaging/release.sh` builds every package into `~/Escritorio/audioforge-releases` (or the directory passed as first argument), writes `SHA256SUMS` and signs the update archives when a key is available. It never creates a GitHub release or a tag.
 
 ## Assets
 
@@ -16,11 +16,12 @@ The updater only accepts the two fixed names `audioforge-player-linux.zip` and `
 
 ## Signing key
 
-1. Install minisign (`pacman -S minisign`, `apt install minisign`).
-2. Create the key pair once, on a trusted machine: `mkdir -p ~/.minisign && minisign -G -p ~/.minisign/audioforge-player.pub -s ~/.minisign/audioforge-player.key`.
-3. Keep the private key outside the repository and keep an offline copy (encrypted USB drive or printed passphrase backup). Anyone holding it can publish updates that every installed player will run. Losing it means shipping a new public key in a manual release.
-4. Copy the public key (second line of the `.pub` file, starting with `RW`) into `PUBLIC_KEY` in `player/update_engine.py`, and set the repository coordinates there. Until then the player never downloads updates.
-5. Build and sign: `packaging/release.sh`. Use `MINISIGN_KEY=/path/to/key` for another location.
-6. Check a signature: `minisign -V -P <public key> -m audioforge-player-linux.zip`.
+The updater verifies archives with a built-in implementation of the minisign signature format (Ed25519, `player/minisign.py`), so users do not need minisign installed. Keys and signatures are minisign compatible.
+
+1. Create the key pair once, on a trusted machine, with the `cryptography` package available: `python packaging/tools/minisign_tool.py keygen audioforge-player.pub audioforge-player.key`. The key has no passphrase; the tool creates the secret file with mode 0600.
+2. Keep the private key outside the repository, in a directory only you can read (mode 0700), and keep an offline copy (for example an encrypted USB drive). Anyone holding it can publish updates that every installed player will run. If it is lost, installed copies can no longer be updated and users have to install a new release by hand with a new public key.
+3. The public key (second line of the `.pub` file, starting with `RW`) is `PUBLIC_KEY` in `player/update_engine.py`.
+4. Build and sign: `packaging/release.sh`. It signs `audioforge-player-linux.zip` and `audioforge-player-windows.zip` with the key at `~/.minisign/audioforge-player.key`; use `AF_SIGNING_KEY=/path/to/key` for another location.
+5. Check a signature: `python -c "import sys; sys.path.insert(0, 'player'); import minisign, update_engine; print(minisign.verify_file(update_engine.PUBLIC_KEY, 'audioforge-player-linux.zip', 'audioforge-player-linux.zip.minisig'))"`, or `minisign -V -P <public key> -m audioforge-player-linux.zip` if minisign is installed.
 
 Publish the assets, the `.minisig` files and `SHA256SUMS` on the GitHub release yourself.

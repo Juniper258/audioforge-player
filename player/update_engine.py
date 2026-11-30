@@ -12,11 +12,12 @@ import zipfile
 from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+import minisign
 import store
 
 OWNER = "Juniper258"
 REPO = "audioforge-player"
-PUBLIC_KEY = ""
+PUBLIC_KEY = "RWTfY0SpM7wYNRUafctDnnY7MwHps3pMOellBc5coiokEotJ4f2tPJJ4"
 DAY = 86400
 PACKAGE_LIMIT = 512 * 1024 * 1024
 SIGNATURE_LIMIT = 4096
@@ -137,14 +138,7 @@ def _check(cache, installed, now, allowed):
 
 
 def verify(archive, signature):
-    verifier = shutil.which("minisign")
-    if not PUBLIC_KEY or not verifier:
-        return False
-    try:
-        return subprocess.run([str(Path(verifier).resolve()), "-Vm", str(archive), "-x", str(signature),
-                               "-P", PUBLIC_KEY], capture_output=True, timeout=30).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+    return bool(PUBLIC_KEY) and minisign.verify_file(PUBLIC_KEY, archive, signature)
 
 
 def eligible(root):

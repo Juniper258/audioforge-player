@@ -73,6 +73,14 @@ The window uses the Microsoft Edge WebView2 runtime, included in current Windows
 
 To remove it, use **Apps > Installed apps** or run `uninstall.ps1` from the installation folder; it asks separately whether to delete your data (default: keep).
 
+### Troubleshooting (Windows)
+
+- If nothing opens, or an error box appears, read `%LOCALAPPDATA%\AudioForge Player\logs\startup.log` (paste it in a bug report). `server-boot.log` in the same folder holds the server's first output.
+- Start **AudioForge Player (debug)** from the Start menu (or `AudioForge Player (debug).cmd` in the install folder) to run the player in a console and see errors live.
+- `install.cmd` must be run from the extracted folder, not from inside the zip. Its log is `install.log` next to `startup.log`. If it reports a missing DLL, install the Microsoft Visual C++ Redistributable: `winget install --id Microsoft.VCRedist.2015+.x64`.
+- Without the Microsoft Edge WebView2 runtime the player opens in your default browser and keeps a tray icon (Open / Quit): `winget install --id Microsoft.EdgeWebView2Runtime --exact` gives it its own window.
+- SmartScreen: choose **More info > Run anyway**. The packages are not code signed. `install.cmd` unblocks the extracted files for you.
+
 ## Run locally
 
 Install Python, mpv, and FFmpeg. The desktop launcher also requires GTK 3, WebKitGTK, and their Python GObject bindings. Use a Python version compatible with the pinned dependencies in `requirements.txt`.
@@ -136,7 +144,7 @@ If a music disk disconnects, the desktop and mobile players show its name and th
 
 **Settings → Updates** on the PC and phone lets you see release notes, prepare an update, enable automatic preparation, or disable update checks. The player checks the latest stable release of `Juniper258/audioforge-player` on GitHub at startup, with at most one request per 24 hours. A failed request, a private repository, or a repository without releases is ignored without any message. GitHub receives the request. AudioForge sends no telemetry or identifiers to the author.
 
-Releases are verified with a minisign signature. This source tree does not yet contain the release public key, so the player never downloads or installs anything: when a newer release exists it only shows a notice with a link to the release notes. Once a signed release channel is published, the release launcher applies updates in place. A signed ZIP is staged in the cache, applied on the next PC player launch, and confirmed when the player starts. A failed launch restores the previous application directory. Use `./player-app --headless` for a launcher-managed browser server. Development checkouts and installations with a Python environment or user library inside the application directory use manual upgrades. See [ADR 0006](docs/adr/0006-signed-release-updates.md).
+Releases are verified with a minisign-compatible Ed25519 signature checked by the player itself (no extra tools needed); the public key is built in. Installed copies from version 1.0.1 on can update themselves: when a newer release exists the player shows a notice and, if allowed, prepares the update, and the release launcher applies it in place. Version 1.0.0 has no key and can only announce updates; install 1.0.1 by hand once. A signed ZIP is staged in the cache, applied on the next PC player launch, and confirmed when the player starts. A failed launch restores the previous application directory. Use `./player-app --headless` for a launcher-managed browser server. Development checkouts and installations with a Python environment or user library inside the application directory use manual upgrades. See [ADR 0006](docs/adr/0006-signed-release-updates.md).
 
 ## Uninstall / delete my data
 

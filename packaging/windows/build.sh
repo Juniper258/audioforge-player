@@ -60,7 +60,10 @@ unzip -q -o -j "$FFMPEG_ZIP" '*/LICENSE' -d "$WORK/ffl" && mv "$WORK/ffl/LICENSE
 cp "$WORK/payload/player/web/apple-touch-icon.png" "$WORK/icon.png"
 "$PYTHON" "$HERE/icon.py" "$WORK/icon.png" "$PKG/app-icon.ico"
 
-install -m 644 "$HERE/install.ps1" "$HERE/uninstall.ps1" "$HERE/install.cmd" "$PKG/"
+for script in install.ps1 uninstall.ps1 install.cmd "AudioForge Player (debug).cmd"; do
+  sed 's/\r$//; s/$/\r/' "$HERE/$script" > "$PKG/$script"
+  chmod 644 "$PKG/$script"
+done
 cp "$SRC/LICENSE" "$SRC/THIRD_PARTY_NOTICES.md" "$PKG/"
 {
   echo "python $PYTHON_VERSION $PYTHON_SHA256 $PYTHON_URL"

@@ -7,6 +7,8 @@ from urllib.error import URLError
 import update_engine as updates
 import store
 
+REAL_KEY = updates.PUBLIC_KEY
+
 
 def package(version):
     result = io.BytesIO()
@@ -79,15 +81,7 @@ def test_invalid_signature_and_placeholder_fail_closed(tmp_path, monkeypatch):
     published = updates.parse_release(release("1.1.0"), "1.0.0")
     monkeypatch.setattr(updates, "PUBLIC_KEY", "")
     assert not updates.stage(cache, root, published)
-    monkeypatch.setattr(updates, "PUBLIC_KEY", "PUBLIC-KEY-FOR-TEST")
-    monkeypatch.setattr(updates.shutil, "which", lambda _: "/trusted/minisign")
-
-    def reject(args, **kwargs):
-        assert args[0:2] == ["/trusted/minisign", "-Vm"]
-        assert args[-2:] == ["-P", "PUBLIC-KEY-FOR-TEST"]
-        return subprocess.CompletedProcess(args, 1)
-
-    monkeypatch.setattr(updates.subprocess, "run", reject)
+    monkeypatch.setattr(updates, "PUBLIC_KEY", REAL_KEY)
     assert not updates.stage(cache, root, published)
     assert not list(cache.iterdir())
     assert updates.version(root) == "1.0.0"

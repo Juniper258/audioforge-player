@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Fix Windows startup: the bundled Python did not find the player modules, so the server crashed on launch without any message.
+- Write a startup log to `%LOCALAPPDATA%\AudioForge Player\logs\startup.log` and show an error dialog with its path when the player cannot start.
+- Open the interface in the default browser, with a tray icon, when the Edge WebView2 runtime is missing or the window fails.
+- Add `AudioForge Player (debug).cmd`, which starts the player in a console.
+- Make `install.cmd` unblock downloaded files, detect running from inside the zip, run a self-check and report each step.
+
 ## 1.0.0
 
 - Add signed GitHub release updates with notification, automatic preparation, and an opt-out. Without a configured public key the player only announces new releases.

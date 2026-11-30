@@ -5,6 +5,9 @@ from functools import lru_cache
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+if sys.platform == "win32":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import store
 
 

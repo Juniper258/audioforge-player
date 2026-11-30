@@ -54,3 +54,12 @@ def test_read_without_files_gives_defaults(tmp_path):
 
 def test_test_environment_never_touches_the_real_home():
     assert str(store.data_dir()).startswith(os.environ["HOME"])
+
+
+def test_json_state_is_utf8_and_not_reported_corrupt(tmp_path):
+    path = tmp_path / "state.json"
+    store._write(path, {"root": "C:\\Users\\María José"})
+    store._write(path, {"root": "C:\\Users\\María José", "again": True})
+    assert "María José" in path.read_bytes().decode("utf-8")
+    assert store._read(path)["again"] is True
+    assert [p.name for p in tmp_path.iterdir()] == ["state.json"]

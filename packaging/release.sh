@@ -4,7 +4,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(cd "$HERE/.." && pwd)"
 OUT="${1:-$HOME/Escritorio/audioforge-releases}"
-KEY="${MINISIGN_KEY:-$HOME/.minisign/audioforge-player.key}"
+KEY="${AF_SIGNING_KEY:-$HOME/.minisign/audioforge-player.key}"
 VERSION="$(tr -d '[:space:]' < "$SRC/VERSION")"
 
 mkdir -p "$OUT"
@@ -20,13 +20,15 @@ for extra in audioforge-player-"$VERSION"-windows-setup.exe audioforge-player-"$
 done
 sha256sum "${ASSETS[@]}" > SHA256SUMS
 
-if command -v minisign >/dev/null 2>&1 && [ -f "$KEY" ]; then
+PYTHON="$SRC/venv/bin/python"
+[ -x "$PYTHON" ] || PYTHON=python3
+if [ -f "$KEY" ]; then
   for asset in audioforge-player-linux.zip audioforge-player-windows.zip; do
-    [ -f "$asset" ] && minisign -S -s "$KEY" -m "$asset" -x "$asset.minisig"
+    [ -f "$asset" ] && "$PYTHON" "$HERE/tools/minisign_tool.py" sign "$KEY" "$asset"
   done
   echo "Signed update archives with $KEY"
 else
-  echo "UNSIGNED: no minisign or no key at $KEY. Update archives (*.zip) need a .minisig before publishing. See docs/releasing.md." >&2
+  echo "UNSIGNED: no signing key at $KEY. Update archives (*.zip) need a .minisig before publishing. See docs/releasing.md." >&2
 fi
 
 echo "Release $VERSION built in $OUT"

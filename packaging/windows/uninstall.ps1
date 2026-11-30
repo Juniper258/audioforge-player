@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $installDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$dataDirs = @((Join-Path $env:APPDATA "audioforge-player"), (Join-Path $env:LOCALAPPDATA "audioforge-player"))
+$dataDirs = @((Join-Path $env:APPDATA "audioforge-player"), (Join-Path $env:LOCALAPPDATA "audioforge-player"), (Join-Path $env:LOCALAPPDATA "AudioForge Player"))
 
 Get-Process -Name "pythonw", "python", "mpv", "ffmpeg" -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith($installDir, [StringComparison]::OrdinalIgnoreCase) } |
@@ -13,6 +13,7 @@ Get-Process -Name "pythonw", "python", "mpv", "ffmpeg" -ErrorAction SilentlyCont
 
 $links = @(
     (Join-Path ([Environment]::GetFolderPath("Programs")) "AudioForge Player.lnk"),
+    (Join-Path ([Environment]::GetFolderPath("Programs")) "AudioForge Player (debug).lnk"),
     (Join-Path ([Environment]::GetFolderPath("Desktop")) "AudioForge Player.lnk"),
     (Join-Path ([Environment]::GetFolderPath("Startup")) "AudioForge Player.lnk")
 )
