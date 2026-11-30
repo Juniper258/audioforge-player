@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>AudioForge (stream)</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="i18n.js"></script>
+<style>
+:root{ --bg:#121212; --card:#1f1f1f; --line:#262626; --txt:#fff; --muted:#a7a7a7; --acc:#8f7ff0; }
+*{ box-sizing:border-box; }
+body{ margin:0; background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+button,select{ font:inherit; color:inherit; }
+.src{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+.src select{ flex:1 1 100%; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:9px; }
+.src label{ font-size:14px; color:var(--muted); display:flex; gap:6px; align-items:center; }
+.src button{ margin-left:auto; background:var(--acc); color:#000; border:0; border-radius:20px; padding:8px 18px; font-weight:700; }
+.np{ text-align:center; }
+.np img{ width:min(78vw,340px); aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--card); display:block; margin:0 auto 12px; }
+.ti{ font-size:20px; font-weight:700; } .ar{ color:var(--muted); margin-top:4px; }
+.bar{ height:4px; background:var(--line); border-radius:2px; margin:14px 0 4px; overflow:hidden; } .bar i{ display:block; height:100%; width:0; background:var(--txt); }
+.tm{ display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+.ctl{ display:flex; justify-content:center; align-items:center; gap:28px; margin:10px 0 6px; }
+.ctl button{ background:none; border:0; width:56px; height:56px; }
+.ctl #play{ background:var(--txt); color:#000; border-radius:50%; width:64px; height:64px; }
+.ctl svg{ width:24px; height:24px; fill:currentColor; vertical-align:middle; }
+#play path:last-child, #play.playing path:first-child{ display:none; }
+#play.playing path:last-child{ display:inline; }
+.st{ font-size:12px; color:var(--muted); text-align:center; min-height:1.2em; }
+ol{ list-style:none; padding:0; margin:16px 0 0; }
+li{ display:flex; gap:10px; padding:8px 4px; border-bottom:1px solid var(--line); font-size:14px; }
+li span{ color:var(--muted); min-width:2.2em; text-align:right; } li div{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+li.on{ color:var(--acc); } li.done{ opacity:.45; }
+</style>
+<style>html,body{touch-action:pan-x pan-y}</style>
+<script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
+</head>
+<body>
+<div class="src">
+  <select id="src"><option value="listen" data-i18n>Queue from /listen</option><option value="liked" data-i18n>Liked</option></select>
+  <label><input type="checkbox" id="shuf" data-i18n> Shuffle</label>
+  <button id="go" data-i18n>Play</button>
+</div>
+<div class="np">
+  <img id="cov" alt="">
+  <div class="ti" id="ti">—</div>
+  <div class="ar" id="ar"></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="tm"><span id="t1">0:00</span><span id="t2">0:00</span></div>
+  <div class="ctl"><button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v14H5z M19 5 8 12l11 7z"/></svg></button><button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z"/><path d="M6 5h4v14H6z M14 5h4v14h-4z"/></svg></button><button id="next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h2v14h-2z M5 5l11 7-11 7z"/></svg></button></div>
+  <div class="st" id="st"></div>
+</div>
+<ol id="q"></ol>
+<audio id="au" preload="none"></audio>
+<script>
+(function () {
+  applyI18n();
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); };
+  var K = new URLSearchParams(location.search).get("k") || "";
+  var au = $("#au"), Q = [], cur = -1, curId = null, retry = 0;
+  function u(p) { return p + (p.indexOf("?") < 0 ? "?" : "&") + "k=" + encodeURIComponent(K); }
+  function api(p, body) {
+    return fetch(u(p), body === undefined ? { credentials: "same-origin" } :
+      { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function vis() { return document.visibilityState === "visible"; }
+  function st(t) { $("#st").textContent = t; }
+
+  function paintQ() {
+    $("#q").innerHTML = Q.map(function (t, i) {
+      return '<li data-i="' + i + '" class="' + (i === cur ? "on" : i < cur ? "done" : "") + '"><span>' + (i + 1) + "</span><div>" +
+        esc(t.title) + " · " + esc(t.artist) + "</div></li>";
+    }).join("");
+  }
+  function connect() {
+    au.src = u("api/l/stream2?c=" + Date.now());
+    au.play().catch(function (e) { st(t("Press Play") + " (" + e.name + ")"); });
+  }
+  function start(rows, index, at) {
+    if (!rows.length) { st(t("Queue is empty")); return; }
+    Q = rows; cur = index; paintQ();
+    api("api/l/s2/queue", { ids: rows.map(function (t) { return t.id; }), index: index, at: at || 0 }).then(connect)
+      .catch(function (e) { st(t("Error") + ": " + e.message); });
+  }
+  function skip(cmd, index) {
+    var fg = vis();
+    api("api/l/s2/cmd", { cmd: cmd, index: index, t: au.src ? au.currentTime : null, reload: fg ? 1 : 0 }).then(function (d) {
+      cur = d.index; paintQ();
+      if (fg || !au.src) connect(); else st(t("Switching in a few seconds"));
+    }).catch(function (e) { st(t("Error") + ": " + e.message); });
+  }
+
+  $("#go").onclick = function () {
+    var v = $("#src").value, sh = $("#shuf").checked;
+    function go(rows, idx, at) {
+      if (sh) { for (var i = rows.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = rows[i]; rows[i] = rows[j]; rows[j] = x; } idx = 0; at = 0; }
+      start(rows, idx || 0, at || 0);
+    }
+    if (v === "listen") {
+      var d = null; try { d = JSON.parse(localStorage.getItem("af_listen")); } catch (e) {}
+      if (!d || !d.q || !d.q.length) { st(t("No saved queue from /listen")); return; }
+      var o = d.o && d.o.length ? d.o : d.q.map(function (_, i) { return i; });
+      go(o.map(function (i) { return d.q[i]; }).filter(Boolean), Math.max(0, d.p || 0), d.at || 0);
+    } else if (v === "liked") api("api/l/tracks?type=liked").then(function (r) { go(r, 0, 0); });
+    else api("api/l/tracks?type=playlist&id=" + v.slice(3)).then(function (r) { go(r, 0, 0); });
+  };
+  $("#play").onclick = function () {
+    if (!au.src || au.error || au.ended) { if (Q.length) connect(); return; }
+    if (au.paused) au.play(); else { userPause = true; au.pause(); }
+  };
+  $("#next").onclick = function () { skip("next"); };
+  $("#prev").onclick = function () { skip("prev"); };
+  $("#q").onclick = function (ev) { var li = ev.target.closest("li"); if (li) skip("jump", +li.dataset.i); };
+
+  au.addEventListener("play", function () { $("#play").classList.add("playing"); retry = 0; api("api/l/s2/cmd", { cmd: "play" }).catch(function () {}); });
+  var userPause = false;
+  au.addEventListener("pause", function () { $("#play").classList.remove("playing"); if (!userPause) return; userPause = false; api("api/l/s2/cmd", { cmd: "pause", t: au.currentTime }).catch(function () {}); });
+  au.addEventListener("ended", function () { $("#play").classList.remove("playing"); st(t("End of queue")); });
+  au.addEventListener("error", function () {
+    st(t("Connection lost") + (vis() ? ", " + t("reconnecting…") : ""));
+    if (vis() && Q.length && retry++ < 5) setTimeout(connect, 1500);
+  });
+
+  if ("mediaSession" in navigator) {
+    var ms = navigator.mediaSession;
+    ms.setActionHandler("play", function () { au.play(); });
+    ms.setActionHandler("pause", function () { userPause = true; au.pause(); });
+    ms.setActionHandler("nexttrack", function () { skip("next"); });
+    ms.setActionHandler("previoustrack", function () { skip("prev"); });
+    ["seekbackward", "seekforward", "seekto"].forEach(function (a) { try { ms.setActionHandler(a, null); } catch (e) {} });
+  }
+
+  function poll() {
+    api("api/l/s2/state" + (au.src && !au.error ? "?t=" + au.currentTime.toFixed(1) : "")).then(function (s) {
+      var t = s.track;
+      if (s.index !== cur) { cur = s.index; paintQ(); }
+      if (t) {
+        var d = t.duration || 0;
+        $("#t1").textContent = fmt(s.pos); $("#t2").textContent = fmt(d);
+        $("#bar").style.width = d ? Math.min(100, s.pos / d * 100) + "%" : "0";
+        if (curId !== t.id) {
+          curId = t.id;
+          $("#ti").textContent = t.title || "—"; $("#ar").textContent = t.artist || "";
+          var art = t.cover ? u("cover/" + encodeURIComponent(t.cover) + "?s=3") : "";
+          $("#cov").src = art || "icon.svg";
+          document.title = (t.title || "") + " · " + (t.artist || "");
+          if ("mediaSession" in navigator && window.MediaMetadata)
+            navigator.mediaSession.metadata = new MediaMetadata({ title: t.title || "", artist: t.artist || "", album: t.album || "",
+              artwork: art ? [{ src: new URL(art, location.href).href, sizes: "640x640", type: "image/jpeg" }] : [] });
+        }
+      }
+      st(s.live ? (s.paused ? window.t("Paused") : window.t("Streaming") + " · " + (s.index + 1) + "/" + s.n) : (Q.length ? window.t("No stream") : ""));
+    }).catch(function () {});
+  }
+  setInterval(poll, 2000);
+  document.addEventListener("visibilitychange", function () { if (vis()) poll(); });
+
+  api("api/library").then(function (d) {
+    $("#src").insertAdjacentHTML("beforeend", d.playlists.map(function (p) {
+      return '<option value="pl:' + esc(p.id) + '">' + esc(p.name) + " (" + esc(p.n) + ")</option>";
+    }).join(""));
+  }).catch(function () {});
+  api("api/l/s2/queue").then(function (d) { if (d.queue.length) { Q = d.queue; cur = d.index; paintQ(); poll(); } }).catch(function () {});
+})();
+</script>
+</body>
+</html>

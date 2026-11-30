@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""AudioForge Player: native window (GTK3 + WebKitGTK) around the player server.
+Starts the server (and mpv) if it is not running. Closing the window hides it to the tray;\n"Quit" (right click on the tray icon) exits the program and stops the music.
+The page asks for the native folder picker with window.webkit.messageHandlers.picker."""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+if os.environ.get("AF_GPU") == "1":
+    os.environ.setdefault("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+else:
+    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, "player"))
+import store
+import update_launcher
+from i18n_es import ES  # noqa: E402
+URL = "http://localhost:47661/"
+TRIAL = os.environ.pop(update_launcher.TRIAL, "")
+
+
+def lang():
+    try:
+        with open(store.data_dir() / "settings.json") as f:
+            return "es" if json.load(f).get("lang") == "es" else "en"
+    except (OSError, ValueError):
+        return "en"
+
+
+def tr(s):
+    return ES.get(s, s) if lang() == "es" else s
+
+
+def up(path="api/state"):
+    try:
+        with urllib.request.urlopen(URL + path, timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def kwin_script(name, js, run=True):
+    """Load (and run) a KWin script; run=False only unloads it. Does nothing outside KDE."""
+    import tempfile
+    from gi.repository import Gio
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        call = lambda path, iface, meth, args, ret=None: bus.call_sync("org.kde.KWin", path, iface, meth, args,
+                                                                       ret, Gio.DBusCallFlags.NONE, 2000, None)
+        if not run:
+            call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", GLib.Variant("(s)", (name,)))
+            return
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+            f.write(js)
+        try:
+            sid = call("/Scripting", "org.kde.kwin.Scripting", "loadScript", GLib.Variant("(ss)", (f.name, name)),
+                       GLib.VariantType("(i)")).unpack()[0]
+            call("/Scripting/Script%d" % sid, "org.kde.kwin.Script", "run", None)
+        finally:
+            os.unlink(f.name)
+    except Exception as e:
+        print("KWin:", e, file=sys.stderr)
+
+
+def no_border(on):
+    """Removes/restores KDE's border on this window (GTK3 on Wayland cannot remove the one KWin draws).
+    When it is removed, KWin remembers where the big window was and puts it back when the border returns."""
+    me = "for (const w of workspace.windowList()) if (w.resourceClass == %s && w.pid == %d)" % (
+        json.dumps(GLib.get_prgname()), os.getpid())
+    keep, once = "audioforge-mini-%d" % os.getpid(), "audioforge-mini-off-%d" % os.getpid()
+    if on:
+        kwin_script(keep, me + """ {
+            const g = w.frameGeometry, saved = { x: g.x, y: g.y, width: g.width, height: g.height };
+            w.noBorder = true;
+            const back = () => { if (w.noBorder) return; w.decorationChanged.disconnect(back); w.frameGeometry = saved; };
+            w.decorationChanged.connect(back);
+        }""")
+    else:
+        kwin_script(once, me + " w.noBorder = false;")
+        kwin_script(once, "", run=False)
+        GLib.timeout_add(2000, lambda: kwin_script(keep, "", run=False) or False)
+
+
+BUS = "io.audioforge.PlayerWindow"
+
+
+def show_running():
+    """If a window is already open (even hidden in the tray), show it and return True."""
+    try:
+        Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(BUS, "/", BUS, "Show", None, None,
+                                                         Gio.DBusCallFlags.NONE, 2000, None)
+        return True
+    except GLib.Error:
+        return False
+
+
+def load_gtk():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    return Gtk
+
+
+def load_desktop():
+    global AppIndicator, Gdk, Gio, GLib, Gtk, WebKit2
+    os.environ["AF_DESKTOP_MISSING"] = "gi"
+    import gi
+
+    os.environ["AF_DESKTOP_MISSING"] = "gtk"
+    Gtk = load_gtk()
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, Gio, GLib
+
+    os.environ["AF_DESKTOP_MISSING"] = "webkit"
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import WebKit2
+
+    os.environ["AF_DESKTOP_MISSING"] = "ayatana"
+    gi.require_version("AyatanaAppIndicator3", "0.1")
+    from gi.repository import AyatanaAppIndicator3 as AppIndicator
+
+    os.environ.pop("AF_DESKTOP_MISSING")
+    GLib.set_prgname("audioforge-player")
+
+
+def confirm_python(count):
+    question = tr("{count} Python packages missing. Install now?").format(count=count)
+    try:
+        gtk = load_gtk()
+    except (ImportError, ValueError, OSError, RuntimeError):
+        if sys.stdin.isatty():
+            print(question, file=sys.stderr)
+            print(tr("Always install without asking") + " [a]", file=sys.stderr)
+            return {"y": "install", "s": "install", "a": "always"}.get(input("[y/s/a/N] ").strip().lower(), "decline")
+        return None
+    if not gtk.init_check()[0]:
+        return None
+    dialog = gtk.MessageDialog(message_type=gtk.MessageType.QUESTION, text=question)
+    dialog.add_button(tr("No"), 0)
+    dialog.add_button(tr("Install now"), 1)
+    dialog.add_button(tr("Always install without asking"), 2)
+    dialog.set_default_response(0)
+    decision = {1: "install", 2: "always"}.get(dialog.run(), "decline")
+    dialog.destroy()
+    return decision
+
+
+def start_server():
+    proc = None
+    if up():
+        if TRIAL:
+            sys.exit(1)
+        return None
+    else:
+        python = os.path.join(HERE, "venv/bin/python")
+        if not os.path.isfile(python):
+            python = sys.executable
+        checker = [python, os.path.join(HERE, "player/requirements_check.py"), "--bootstrap", "--desktop"]
+        result = json.loads(subprocess.check_output(checker, cwd=HERE))
+        status = result["python"]
+        if status["count"] and status["can_install"] and status["preference"] is None:
+            decision = confirm_python(status["count"])
+            if decision:
+                result = json.loads(subprocess.check_output([*checker, "--" + decision], cwd=HERE))
+                status = result["python"]
+        if status["command"]:
+            print(status["command"], file=sys.stderr)
+        lp = store.cache_dir() / "logs/player.log"
+        env = os.environ | {"AF_PLAYER_APP": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+        proc = subprocess.Popen([python, os.path.join(HERE, "player/runtime_logs.py"),
+                                 "server:app", "--app-dir", "player", "--host", "127.0.0.1",
+                                 "--port", "47661", "--no-access-log"], cwd=HERE, env=env,
+                                start_new_session=env.get("AF_BROWSER_MODE") == "1")
+        update_launcher.mark_server(TRIAL, proc.pid)
+        for _ in range(150):
+            if proc.poll() is not None:
+                break
+            if up() and (not TRIAL or up("")):
+                return proc
+            time.sleep(0.1)
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        sys.exit(tr("The player did not start. See {path}").format(path=lp))
+    return proc
+
+
+def main():
+    if "--headless" in sys.argv[1:]:
+        proc = start_server()
+        update_launcher.mark_started(TRIAL)
+        if proc:
+            try:
+                return proc.wait()
+            except KeyboardInterrupt:
+                proc.terminate()
+                return proc.wait()
+        return 0
+    try:
+        load_desktop()
+    except (ImportError, ValueError, OSError, RuntimeError):
+        os.environ["AF_BROWSER_MODE"] = "1"
+        start_server()
+        print(tr("The desktop window is unavailable. AudioForge is opening in your browser."), file=sys.stderr)
+        subprocess.Popen(["xdg-open", URL])
+        update_launcher.mark_started(TRIAL)
+        return
+    if show_running():
+        return
+    proc = start_server()
+    win = Gtk.Window(title="AudioForge Player"); win.set_default_size(1400, 880); win.set_icon_name("audioforge-player")
+    mps = WebKit2.MemoryPressureSettings.new()
+    mps.set_memory_limit(200); mps.set_conservative_threshold(0.4); mps.set_strict_threshold(0.6); mps.set_poll_interval(5)
+    WebKit2.WebsiteDataManager.set_memory_pressure_settings(mps)
+    web_data = WebKit2.WebsiteDataManager(base_data_directory=str(store.data_dir() / "webview"),
+                                          base_cache_directory=str(store.cache_dir() / "webview"))
+    web_context = WebKit2.WebContext.new_with_website_data_manager(web_data)
+    web_context.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+    ucm = WebKit2.UserContentManager()
+    ucm.register_script_message_handler("picker")
+    web = WebKit2.WebView(web_context=web_context, user_content_manager=ucm)
+    ws = web.get_settings(); ws.set_enable_page_cache(False); ws.set_enable_webgl(False)
+
+    def pick(_ucm, msg):
+        dlg = Gtk.FileChooserNative.new(tr("Choose the folder to play"), win, Gtk.FileChooserAction.SELECT_FOLDER, tr("Choose"), tr("Cancel"))
+        start = msg.get_js_value().to_string() if msg.get_js_value() else ""
+        if start and os.path.isdir(start):
+            dlg.set_current_folder(start)
+        path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.ACCEPT else ""
+        dlg.destroy()
+        web.evaluate_javascript(f"window.onFolderPicked && onFolderPicked({json.dumps(path or '')})", -1, None, None, None, None, None)
+
+    ucm.connect("script-message-received::picker", pick)
+
+    ucm.register_script_message_handler("mini")
+    saved = {}
+
+    press = {}
+    web.connect("button-press-event", lambda _w, ev: press.__setitem__("ev", ev.copy()) or False)
+
+    def mini(_ucm, msg):
+        d = json.loads(msg.get_js_value().to_string())
+        if d.get("drag"):
+            ev = press.get("ev")
+            if ev:
+                _, x, y = ev.get_root_coords()
+                win.get_window().begin_move_drag_for_device(ev.get_device(), 1, int(x), int(y), ev.get_time())
+                rel = Gdk.Event.new(Gdk.EventType.BUTTON_RELEASE)
+                b = rel.button
+                b.window, b.send_event, b.time = ev.button.window, True, ev.get_time()
+                b.x, b.y, b.x_root, b.y_root, b.button = ev.button.x, ev.button.y, x, y, 1
+                b.state = Gdk.ModifierType.BUTTON1_MASK
+                rel.set_device(ev.get_device())
+                web.event(rel)
+        elif d.get("on"):
+            if "size" not in saved:
+                saved["size"] = win.get_size()
+                saved["max"] = win.is_maximized()
+                if saved["max"]:
+                    win.unmaximize()
+                no_border(True)
+            win.set_resizable(False)
+            win.set_size_request(int(d["w"]), int(d["h"]))
+            win.resize(int(d["w"]), int(d["h"]))
+        elif d.get("minimize"):
+            win.iconify()
+        elif "size" in saved:
+            web.set_tooltip_text(None)
+            win.set_size_request(-1, -1)
+            win.set_resizable(True)
+            win.resize(*saved["size"])
+            mx, sz = saved["max"], saved["size"]
+            saved.clear()
+
+            def back():
+                no_border(False)
+                if mx:
+                    win.maximize()
+                else:
+                    GLib.timeout_add(400, lambda: win.resize(*sz) or False)
+                return False
+            GLib.timeout_add(150, back)
+
+    ucm.connect("script-message-received::mini", mini)
+    def open_external(_w, action):
+        uri = action.get_request().get_uri()
+        if uri.startswith(("https://", "http://")):
+            subprocess.Popen(["xdg-open", uri])
+        return None
+
+    web.connect("create", open_external)
+    win.add(web); web.load_uri(URL)
+    def show(*_):
+        win.show(); win.deiconify(); win.present()
+
+    def control(action):
+        try:
+            urllib.request.urlopen(urllib.request.Request(URL + "api/control/" + action, b"{}",
+                                                          {"Content-Type": "application/json"}), timeout=3)
+        except OSError:
+            pass
+
+    win.connect("delete-event", lambda *_: win.hide() or True)
+    restart = []
+    menu = Gtk.Menu()
+    for label, fn in ((tr("Show AudioForge Player"), show), (None, None),
+                      (tr("Play / Pause"), lambda *_: control("toggle")),
+                      (tr("Next"), lambda *_: control("next")), (tr("Previous"), lambda *_: control("prev")),
+                      (None, None), (tr("Restart"), lambda *_: restart.append(1) or Gtk.main_quit()),
+                      (tr("Quit"), lambda *_: Gtk.main_quit())):
+        it = Gtk.SeparatorMenuItem() if label is None else Gtk.MenuItem(label=label)
+        if fn:
+            it.connect("activate", fn)
+        menu.append(it)
+    menu.show_all()
+    tray = AppIndicator.Indicator.new("audioforge-player", "audioforge-player", AppIndicator.IndicatorCategory.APPLICATION_STATUS)
+    tray.set_title("AudioForge Player"); tray.set_menu(menu); tray.set_secondary_activate_target(menu.get_children()[0])
+    tray.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+    node = Gio.DBusNodeInfo.new_for_xml(f'<node><interface name="{BUS}"><method name="Show"/></interface></node>')
+    owner = Gio.bus_own_name(Gio.BusType.SESSION, BUS, Gio.BusNameOwnerFlags.NONE,
+                     lambda conn, _n: conn.register_object("/", node.interfaces[0],
+                                                           lambda c, *a: (GLib.idle_add(show), a[-1].return_value(None)), None, None),
+                     None, None)
+    win.show_all()
+    update_launcher.mark_started(TRIAL)
+    Gtk.main()
+    if proc:
+        proc.terminate(); proc.wait(10)
+    if restart:
+        win.hide(); Gio.bus_unown_name(owner); Gio.bus_get_sync(Gio.BusType.SESSION).flush_sync(None)
+        os.execv(sys.executable, [sys.executable, os.path.realpath(__file__)] + sys.argv[1:])
+
+
+if __name__ == "__main__":
+    if not TRIAL:
+        result = update_launcher.handoff(Path(HERE), sys.argv[1:], 47661)
+        if result is not None:
+            sys.exit(result)
+    sys.exit(main())

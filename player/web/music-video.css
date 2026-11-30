@@ -1,0 +1,12 @@
+.video-art { position: relative; }
+.music-video-frame { position: absolute; left: 0; top: 50%; width: 100%; height: auto; aspect-ratio: 16 / 9; transform: translateY(-50%); border: 0; background: #000; }
+.video-art.video-active { background: #000; }
+.video-art.video-active > :not(iframe) { visibility: hidden; }
+.music-video-menu:empty { display: none; }
+.music-video-choice { display: flex; gap: 10px; align-items: center; text-align: start; }
+.music-video-choice img { width: 72px; height: 44px; object-fit: cover; border-radius: 4px; }
+.music-video-choice strong, .music-video-choice small { display: block; }
+.npv .video-art { border-radius: var(--r3, 10px); overflow: hidden; }
+html.look-square .npv .video-art { border-radius: 2px; }
+html.look-soft .npv .video-art { border-radius: 16px; }
+#now.paused .cover.video-active { transform: none; }
