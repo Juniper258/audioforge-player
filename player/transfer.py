@@ -1,4 +1,5 @@
 import json
+import ntpath
 import os
 import re
 import shutil
@@ -9,6 +10,7 @@ import time
 import zipfile
 from pathlib import Path
 
+import music_disks
 import store
 
 FORMAT = 1
@@ -149,6 +151,14 @@ def _under(p: str, old: str) -> bool:
 
 
 def _map_path(p: str, old: str, new: str) -> str:
+    if ntpath.splitdrive(old)[0] and ntpath.isabs(old):
+        if not ntpath.isabs(p) or not ntpath.splitdrive(p)[0]:
+            return p
+        relative = music_disks.relative(p, old, ntpath)
+        if relative is None:
+            return p
+        paths = ntpath if ntpath.splitdrive(new)[0] else os.path
+        return new if relative == "." else paths.join(new, *relative.split(ntpath.sep))
     if not _under(p, old):
         return p
     rest = p[len(old.rstrip("/\\")):]

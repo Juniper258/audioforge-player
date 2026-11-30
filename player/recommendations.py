@@ -330,7 +330,7 @@ def _rec_run(key, kind, dzid):
     j = rec_jobs[key]
     try:
         if not downloader_bridge._af_up():
-            raise RuntimeError(player_state.tr("AudioForge won't start"))
+            raise RuntimeError(downloader_bridge._startup_error("AudioForge won't start"))
         j["state"] = player_state.tr("Preparing")
         src = _rec_source(kind, dzid)
         j.update(total=len(src["tracks"]), title=src["name"])
@@ -854,7 +854,7 @@ def dl_finished(jid: int, name: str = ""):
     k = f"{jid}:{name}"
     if k not in dl_done:
         if not downloader_bridge._af_up():
-            raise HTTPException(503, player_state.tr("AudioForge is not starting"))
+            raise HTTPException(503, downloader_bridge._startup_error("AudioForge is not starting"))
         job = httpx.get(f"{downloader_bridge.AF}/api/jobs/{jid}/full", timeout=30).json()
         time.sleep(2)
         library.scan()

@@ -1,3 +1,4 @@
+import ntpath
 import os
 import sqlite3
 import tempfile
@@ -6,6 +7,7 @@ import time
 from pathlib import Path
 
 import libtools
+import music_disks
 import platform_compat
 import store
 from player_settings import DEFAULTS
@@ -72,6 +74,8 @@ def _fold(v):
 
 def _init_library(conn):
     conn.create_function("fold", 1, _fold, deterministic=True)
+    if platform_compat.is_windows():
+        conn.create_function("windows_path_key", 1, lambda path: music_disks.path_key(path, ntpath), deterministic=True)
     conn.executescript("""
 CREATE TABLE IF NOT EXISTS tracks(
   id INTEGER PRIMARY KEY, path TEXT UNIQUE, mtime REAL, title TEXT, artist TEXT, album TEXT,

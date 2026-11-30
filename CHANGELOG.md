@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+- Fix the library showing no tracks on Windows after a successful scan: folder lookups now match Windows paths regardless of separator, drive-letter case and trailing slash.
+- Start the optional downloader automatically on Windows, without a window, log it to `%LOCALAPPDATA%\AudioForge Player\logs\downloader.log`, and stop it when the player closes.
+- Show the log location when the downloader cannot start instead of a generic message.
+- Make the Windows downloader installer work without a separate shortcut.
+
 ## 1.0.1
 
 - Fix Windows startup: the bundled Python did not find the player modules, so the server crashed on launch without any message.

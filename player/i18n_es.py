@@ -21,6 +21,8 @@ ES: dict[str, str] = {
     "{count} Python packages missing. Install now?": "Faltan {count} paquetes de Python. ¿Instalarlos ahora?",
     "Music video search is unavailable": "La búsqueda de videoclips no está disponible",
     "All": "Todo",
+    "AudioForge Downloader failed to start. Log: {path}. {detail}": "No se pudo iniciar el descargador de AudioForge. Registro: {path}. {detail}",
+    "No startup output was recorded.": "No se registró información del arranque.",
     "AudioForge is not starting": "AudioForge no arranca",
     "AudioForge is not responding: {e}": "AudioForge no responde: {e}",
     "Visualizer is off": "Visualizador apagado",

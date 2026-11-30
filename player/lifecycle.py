@@ -5,6 +5,7 @@ import traceback
 
 import covers
 import disk_runtime
+import downloader_bridge
 import library
 import playback
 import phone_audio
@@ -64,6 +65,7 @@ def _startup():
 
 
 def _shutdown():
+    downloader_bridge.stop_downloader()
     for tm in list(playlists_api._undo_rm.values()):
         tm.cancel()
         try:

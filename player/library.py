@@ -1,3 +1,4 @@
+import ntpath
 import hashlib
 import io
 import json
@@ -214,6 +215,9 @@ def _rescan_loop():
 
 
 def _in_folder(folder):
+    if platform_compat.is_windows():
+        prefix = music_disks.path_key(folder, ntpath).rstrip(ntpath.sep) + ntpath.sep
+        return "WHERE instr(windows_path_key(path), ?) = 1", (prefix,)
     f = folder.rstrip("/") + "/"
     return "WHERE substr(path,1,?)=?", (len(f), f)
 
@@ -388,7 +392,12 @@ def add_folder(body: dict):
     chosen = os.path.realpath(os.path.expanduser(body.get("path", "")))
     st = player_state.settings()
     disk_runtime._refresh_disks()
-    p = next((folder for folder in st["folders"] if chosen in (folder, disk_runtime._physical_path(folder))), chosen)
+    def path_key(path):
+        return music_disks.path_key(path, ntpath) if path and platform_compat.is_windows() else path
+
+    chosen_key = path_key(chosen)
+    p = next((folder for folder in st["folders"]
+              if chosen_key in (path_key(folder), path_key(disk_runtime._physical_path(folder)))), chosen)
     physical = disk_runtime._physical_path(p)
     if physical is None or not os.path.isdir(physical):
         raise HTTPException(400, player_state.tr("That folder does not exist"))

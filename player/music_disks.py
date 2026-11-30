@@ -12,6 +12,10 @@ def _unescape(value):
     return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), value)
 
 
+def path_key(path, paths=os.path):
+    return paths.normcase(paths.normpath(path))
+
+
 def relative(path, root, paths=os.path):
     try:
         value = paths.relpath(path, root)

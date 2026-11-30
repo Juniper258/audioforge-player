@@ -3,6 +3,7 @@ import os
 import tempfile
 import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 SECRET_KEYS = ("deepl_key", "remote_token", "lastfm_key", "lastfm_secret", "lastfm_session", "lastfm_user", "lastfm_token",
@@ -101,7 +102,8 @@ def _write(p: Path, obj: dict) -> None:
 
 
 def read_settings(d: Path, defaults: dict) -> dict:
-    return defaults | _read(d / "settings.json") | _read(d / "secrets.json")
+    with _lock if os.name == "nt" else nullcontext():
+        return defaults | _read(d / "settings.json") | _read(d / "secrets.json")
 
 
 def write_settings(d: Path, s: dict) -> None:
