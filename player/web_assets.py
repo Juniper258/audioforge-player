@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, Response
 
+import platform_compat
 import player_state
 from applications import app, remote_app
 
@@ -85,6 +86,8 @@ def clientlog(body: dict):
 def systheme():
     """KDE theme colors (kdeglobals): accent, light/dark and backgrounds, so the UI follows the system."""
     import configparser
+    if platform_compat.is_windows():
+        return platform_compat.windows_theme()
     cp = configparser.ConfigParser(interpolation=None, strict=False)
     cp.optionxform = str
     try:
@@ -120,6 +123,8 @@ _fonts: list | None = None
 def fonts():
     """Installed font families (fc-list), to pick a custom one in Settings."""
     global _fonts
+    if _fonts is None and platform_compat.is_windows():
+        _fonts = platform_compat.font_families()
     if _fonts is None:
         try:
             out = subprocess.run(["fc-list", "--format", "%{family[0]}\n"], capture_output=True, text=True, timeout=15).stdout
@@ -132,8 +137,7 @@ def fonts():
 @router.post("/api/copy")
 def copy_text(body: dict):
     """In case the browser will not let you copy: to the KDE clipboard (Klipper)."""
-    subprocess.run(["qdbus6", "org.kde.klipper", "/klipper", "setClipboardContents", str(body.get("text", ""))], timeout=5)
-    return {"ok": True}
+    return {"ok": platform_compat.copy_to_clipboard(body.get("text", ""))}
 
 
 mobile_router.get("/i18n.js")(_i18n_js)

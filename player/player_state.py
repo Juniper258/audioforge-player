@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 import libtools
+import platform_compat
 import store
 from player_settings import DEFAULTS
 
@@ -22,7 +23,7 @@ CACHE = store.cache_dir()
 COVERS = CACHE / "covers"
 
 
-SOCK = str(CACHE / "mpv.sock")
+SOCK = platform_compat.ipc_path(CACHE)
 
 
 AUDIO = {".flac", ".mp3", ".m4a", ".opus", ".ogg", ".wav", ".aac"}

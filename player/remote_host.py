@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter
 
 import disk_runtime
+import platform_compat
 import player_state
 from applications import app, remote_app
 
@@ -66,11 +67,7 @@ def remote_info():
 def _qr(url: str) -> str:
     if not url:
         return ""
-    try:
-        return subprocess.run(["qrencode", "-t", "SVG", "-m", "1", "-o", "-", url],
-                              capture_output=True, text=True).stdout
-    except OSError:
-        return ""
+    return platform_compat.qr_svg(url)
 
 
 @router.post("/api/remote/newkey")
@@ -103,8 +100,12 @@ _tunnel = _TunnelUrl()
 
 
 def tunnel_start():
+    if not platform_compat.tunnel_supported():
+        return
     subprocess.run(["systemctl", "--user", "start", "audioforge-tunnel"], capture_output=True)
 
 
 def tunnel_stop():
+    if not platform_compat.tunnel_supported():
+        return
     subprocess.run(["systemctl", "--user", "stop", "audioforge-tunnel"], capture_output=True)

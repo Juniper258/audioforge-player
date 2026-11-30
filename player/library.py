@@ -22,6 +22,7 @@ import disk_runtime
 import libtools
 import lyrics_files
 import music_disks
+import platform_compat
 import player_state
 from applications import app
 
@@ -363,7 +364,7 @@ def open_folder(body: dict):
         tid = int(body["id"])
     except (KeyError, TypeError, ValueError, OverflowError):
         raise HTTPException(400) from None
-    subprocess.Popen(["dolphin", "--select", str(_track_file(tid))])
+    platform_compat.reveal(_track_file(tid))
     return {"ok": True}
 
 

@@ -13,6 +13,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 import artist_names
 import music_videos
+import platform_compat
 import player_state
 from applications import app
 
@@ -156,6 +157,8 @@ def _af_up():
         return True
     except httpx.HTTPError:
         if os.environ.get("AF_DOWNLOADER_AUTOSTART") == "0":
+            return False
+        if platform_compat.is_windows():
             return False
         subprocess.run(["systemctl", "--user", "start", "audioforge-server"], check=False)
         for _ in range(30):

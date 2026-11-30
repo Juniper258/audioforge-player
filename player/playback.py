@@ -3,7 +3,6 @@ import math
 import os
 import random
 import re
-import socket
 import sqlite3
 import subprocess
 import threading
@@ -19,6 +18,7 @@ import blocked_artists
 import disk_runtime
 import library
 import player_health
+import platform_compat
 import player_state
 import scrobbling
 import store
@@ -54,10 +54,7 @@ class MPV:
     def start(self):
         if self.proc and self.proc.poll() is None:
             return
-        try:
-            os.unlink(player_state.SOCK)
-        except OSError:
-            pass
+        platform_compat.ipc_remove(player_state.SOCK)
         self._clear_playing()
         self.props.clear()
         args = [
@@ -71,15 +68,9 @@ class MPV:
             f"--script={player_state.HERE / 'music_disks.lua'}", "--keep-open=no", "--title=AudioForge", f"--af={eq_filter(player_state.settings())}",
         ]
         try:
-            self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL,
+            self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, **platform_compat.process_flags(),
                                          env=os.environ | {"AF_MUSIC_DISK_ALIASES": str(disk_runtime._disk_manifest)})
-            for _ in range(100):
-                if os.path.exists(player_state.SOCK) or self.proc.poll() is not None:
-                    break
-                time.sleep(0.05)
-            with socket.socket(socket.AF_UNIX) as probe:
-                probe.connect(player_state.SOCK)
-                self.sock = probe.dup()
+            self.sock = platform_compat.ipc_connect(player_state.SOCK, self.proc)
         except OSError:
             if self.proc and self.proc.poll() is None:
                 try:
@@ -481,9 +472,9 @@ def _sleep_run(gen):
 def _measure(path) -> float:
     """Loudness with ffmpeg's ebur128 filter → gain for -18 LUFS without going over the 0 dB peak."""
     try:
-        out = subprocess.run(["nice", "-n", "19", "ffmpeg", "-nostats", "-hide_banner", "-i", path, "-map", "0:a:0",
-                              "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"],
-                             capture_output=True, text=True, timeout=600).stderr
+        out = subprocess.run(platform_compat.lower_priority(["ffmpeg", "-nostats", "-hide_banner", "-i", path, "-map", "0:a:0",
+                              "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"], 19),
+                             capture_output=True, text=True, timeout=600, **platform_compat.process_flags(True)).stderr
     except Exception:
         return 0.0
     i = re.findall(r"I:\s+(-?[\d.]+) LUFS", out)
@@ -765,7 +756,7 @@ def control(action: str, body: dict | None = None):
         discord.poke()
     elif action == "volume":
         v = max(0, min(130, float(body["value"])))
-        if player_state.settings().get("bitperfect"):
+        if player_state.settings().get("bitperfect") and platform_compat.system_volume_supported():
             subprocess.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{min(v, 100) / 100:.2f}"], check=False)
             player_state.save_settings({"sys_volume": round(min(v, 100))})
         else:

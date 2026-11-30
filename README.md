@@ -19,18 +19,48 @@ own or are otherwise legally authorized to use. See
 
 The screenshots use a fictional library generated for the documentation.
 
-## Installation
+## Install on Linux
 
-Install the system packages, then follow **Run locally**. Package names can differ by release; the desktop window needs GTK 3, WebKit2GTK 4.1 and PyGObject. Without them, the launcher opens the player in your default browser.
+Download `audioforge-player-<version>-linux.tar.gz` from the Releases page, then:
+
+```sh
+tar xzf audioforge-player-<version>-linux.tar.gz
+cd audioforge-player-<version>-linux
+./install.sh
+```
+
+The installer:
+
+- detects your distribution from `/etc/os-release` and, if mpv, ffmpeg, Python 3.12+, PyGObject or the venv module are missing, prints the exact package command (pacman, apt, dnf or zypper) and asks before running it with sudo;
+- copies the application to `~/.local/share/audioforge-player-app/app` and creates its own virtual environment next to it in `~/.local/share/audioforge-player-app/venv` (with access to the system PyGObject), then installs `requirements.txt` there;
+- adds a launcher entry, an icon and the `audioforge-player` command in `~/.local/bin`.
+
+Your library, settings and secrets stay in `~/.local/share/audioforge-player` and the cache in `~/.cache/audioforge-player`, so reinstalling or updating never touches them.
+
+| Option | Effect |
+| --- | --- |
+| `--system` | Install for all users in `/opt/audioforge-player` and `/usr/local` (uses sudo). Automatic updates then need write access to `/opt`. |
+| `--prefix DIR` | Install the application into `DIR`. |
+| `--autostart` | Start the player with your desktop session. |
+| `--skip-deps` | Do not check or install system packages. |
+| `-y`, `--yes` | Do not ask for confirmation. |
+
+To remove it, run `~/.local/share/audioforge-player-app/uninstall.sh`. It removes the application, launcher and icon and asks separately whether to delete your library and settings; the default is to keep them. Your music files are never touched.
+
+The desktop window needs GTK 3, WebKit2GTK 4.1 and AyatanaAppIndicator. Without them the launcher opens the player in your default browser. If the player does not start, run `~/.local/share/audioforge-player-app/venv/bin/python ~/.local/share/audioforge-player-app/app/player/requirements_check.py --desktop`.
+
+Release packages are built with `packaging/linux/build.sh` (see `packaging/release.sh` for the full release and signing procedure).
+
+### Manual system packages
 
 | Distribution | Command |
 | --- | --- |
-| Arch and derivatives | `sudo pacman -S mpv ffmpeg python-gobject webkit2gtk-4.1` |
-| Debian, Ubuntu and derivatives | `sudo apt install mpv ffmpeg python3-gi gir1.2-webkit2-4.1 python3-venv` |
-| Fedora | `sudo dnf install mpv ffmpeg python3-gobject webkit2gtk4.1` |
-| openSUSE | `sudo zypper install mpv ffmpeg python3-gobject typelib-1_0-WebKit2-4_1` |
+| Arch and derivatives | `sudo pacman -S mpv ffmpeg qrencode python-gobject gtk3 webkit2gtk-4.1 libayatana-appindicator` |
+| Debian, Ubuntu and derivatives | `sudo apt install mpv ffmpeg qrencode python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-ayatanaappindicator3-0.1` |
+| Fedora | `sudo dnf install mpv ffmpeg-free qrencode python3-gobject gtk3 webkit2gtk4.1 libayatana-appindicator-gtk3` |
+| openSUSE | `sudo zypper install mpv qrencode python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-WebKit2-4_1 typelib-1_0-AyatanaAppIndicator3-0_1` |
 
-On Fedora, `mpv` and the full `ffmpeg` come from RPM Fusion. If the player does not start, run `venv/bin/python player/requirements_check.py` (add `--desktop` for the window dependencies). The in-app check can also install missing Python packages into the app's `venv` with your approval.
+On Fedora, the full `ffmpeg` comes from RPM Fusion. On openSUSE, ffmpeg comes from the Packman repository.
 
 ## Run locally
 

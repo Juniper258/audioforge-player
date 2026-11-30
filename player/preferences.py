@@ -14,6 +14,7 @@ import libtools
 import lyrics_files
 import music_videos
 import playback
+import platform_compat
 import player_state
 import remote_host
 import remote_security
@@ -69,7 +70,7 @@ def put_settings(body: dict):
     if any(k.startswith("eq_") for k in body) or "bitperfect" in body:
         playback.mpv.set("af", eq_filter(s))
     if "bitperfect" in body:
-        if s.get("bitperfect"):
+        if s.get("bitperfect") and platform_compat.system_volume_supported():
             out = subprocess.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], capture_output=True, text=True).stdout
             m = re.search(r"([\d.]+)", out)
             s = player_state.save_settings({"sys_volume": round(float(m.group(1)) * 100) if m else 50})

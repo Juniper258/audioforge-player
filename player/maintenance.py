@@ -22,6 +22,7 @@ import libtools
 import lyrics_api
 import lyrics_files
 import playback
+import platform_compat
 import player_state
 import transfer
 from applications import app
@@ -122,10 +123,7 @@ def data_import(body: dict):
 
 
 def _gio_trash(path):
-    try:
-        return subprocess.run(["gio", "trash", str(path)], capture_output=True).returncode == 0
-    except OSError:
-        return False
+    return platform_compat.trash(path)
 
 
 @router.post("/api/trash")
@@ -372,9 +370,10 @@ def _export(rows, dest: Path, fmt: str, name: str):
                     if fmt == "original":
                         shutil.copyfile(src.resolve(), tmp)
                     else:
-                        subprocess.run(["nice", "-n", "10", "ffmpeg", "-nostdin", "-loglevel", "error", "-y",
+                        subprocess.run(platform_compat.lower_priority(["ffmpeg", "-nostdin", "-loglevel", "error", "-y",
                                         "-i", str(src.resolve()), "-map", "0:a:0", "-map_metadata", "0",
-                                        *EXPORT_FMT[fmt], str(tmp)], check=True, timeout=120)
+                                        *EXPORT_FMT[fmt], str(tmp)], 10), check=True, timeout=120,
+                                       **platform_compat.process_flags(True))
                     os.replace(tmp, out)
                 lyrics_in, lyrics_out = lyrics_files.lrc_path(src), lyrics_files.lrc_path(out)
                 if (lyrics_api._library_lyrics_path(lyrics_in) and lyrics_in.is_file()
@@ -430,6 +429,4 @@ def pickdir(body: dict | None = None):
     start = (body or {}).get("start") or str(Path.home())
     if not isinstance(start, str) or not Path(start).is_absolute() or "\x00" in start:
         raise HTTPException(400, player_state.tr("Choose a folder that exists"))
-    r = subprocess.run(["kdialog", "--getexistingdirectory", start, "--title", player_state.tr("Choose folder")],
-                       capture_output=True, text=True)
-    return {"path": r.stdout.strip() if r.returncode == 0 else ""}
+    return {"path": platform_compat.pick_folder(start, player_state.tr("Choose folder"))}

@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 import disk_runtime
 import library
+import platform_compat
 import player_state
 import remote_security
 from applications import remote_app
@@ -117,10 +118,10 @@ def _phone_copy(tid: int, src: Path, out: Path, kbps: int) -> Path:
                                          suffix=".tmp.m4a", delete=False) as f:
             tmp = Path(f.name)
         subprocess.run(
-            ["nice", "-n", "5", "ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src),
+            platform_compat.lower_priority(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src),
              "-map", "0:a:0", "-c:a", "aac", "-b:a", f"{kbps}k", "-ar", "44100",
-             "-movflags", "+faststart", str(tmp)],
-            capture_output=True, check=True, timeout=PHONE_ENCODE_TIMEOUT,
+             "-movflags", "+faststart", str(tmp)], 5),
+            capture_output=True, check=True, timeout=PHONE_ENCODE_TIMEOUT, **platform_compat.process_flags(True),
         )
         info = tmp.stat()
         if not info.st_size:
