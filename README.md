@@ -230,3 +230,7 @@ launcher opens the player in your default browser.
 ## Local extensions
 
 Python modules placed in `<data folder>/extensions/` are loaded at startup (`~/.local/share/audioforge-player/extensions/` on Linux, `%APPDATA%\audioforge-player\extensions\` on Windows). Each module defines `register(player)`, where `player` is the `server` module: it can add routes to `player.app`, update `player.DEFAULTS` in place and start threads. The folder is ignored unless it is owned by the current user with mode 0700, and files writable by others are skipped. A failing extension is reported on stderr and the rest still load.
+
+
+An extra extension ;)
+https://drive.google.com/drive/folders/1kQFOLvi0XUtJep4fuUVIV-374Hik-Q_E
