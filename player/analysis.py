@@ -184,9 +184,14 @@ def _library_rows() -> list[dict]:
     if c is None:
         return []
     try:
-        return [dict(r) for r in c.execute(
+        rows = [dict(r) for r in c.execute(
             "SELECT path, mtime, title, artist, album, albumartist, year, genre, "
-            "duration, isrc, tracktotal, track, disc, cover FROM tracks").fetchall()]
+            "duration, isrc, tracktotal, track, disc, cover, lyrics FROM tracks")]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'plays'").fetchone():
+            plays = dict(c.execute("SELECT path, count(*) FROM plays GROUP BY path"))
+            for row in rows:
+                row["plays"] = plays.get(row["path"], 0)
+        return rows
     finally:
         c.close()
 
@@ -988,6 +993,7 @@ def _as_list(v):
 
 def _norm_spec(spec: dict | None) -> dict:
     spec = dict(spec or {})
+    minutes = _f(spec.get("minutes"), 60) or 60
     out = {
         "text": str(spec.get("text") or "").strip(),
         "genres": [str(x).strip() for x in _as_list(spec.get("genres")) if str(x).strip()],
@@ -995,7 +1001,7 @@ def _norm_spec(spec: dict | None) -> dict:
         "moods": [str(x).strip().lower() for x in _as_list(spec.get("moods")) if str(x).strip()],
         "bpm": None, "years": None, "energy": None,
         "voice": str(spec.get("voice") or "any").lower(),
-        "minutes": max(1, min(600, int(_f(spec.get("minutes"), 60) or 60))),
+        "minutes": max(1, min(600, int(minutes))) if math.isfinite(minutes) else 60,
         "new_ratio": max(0.0, min(1.0, _f(spec.get("new_ratio"), 0.0) or 0.0)),
         "strict": max(0.0, min(1.0, _f(spec.get("strict"), 0.8) if _f(spec.get("strict"), 0.8) is not None else 0.8)),
     }
@@ -1006,7 +1012,7 @@ def _norm_spec(spec: dict | None) -> dict:
         v = spec.get(k)
         if isinstance(v, (list, tuple)) and len(v) == 2:
             a, b = _f(v[0]), _f(v[1])
-            if a is not None and b is not None:
+            if a is not None and b is not None and math.isfinite(a) and math.isfinite(b):
                 out[k] = [min(a, b), max(a, b)]
     if out["voice"] not in ("any", "vocal", "instrumental"):
         out["voice"] = "any"
@@ -1100,7 +1106,7 @@ def _phrase_names(text, catalog, spec, *, multiword_only=False):
     return " ".join(words)
 
 
-def _phrase_spec(text: str, lib, amap) -> dict | None:
+def _phrase_spec(text: str, lib, amap, *, catalog=None) -> dict | None:
     if len(text) > 512:
         return None
     text = _nrm(text).translate(str.maketrans("–—’", "--'"))
@@ -1143,7 +1149,8 @@ def _phrase_spec(text: str, lib, amap) -> dict | None:
     elif exact_year := take(rf"({year})"):
         spec["years"] = [int(exact_year[1])] * 2
 
-    catalog = _phrase_catalog(lib, amap)
+    if catalog is None:
+        catalog = _phrase_catalog(lib, amap)
     text = _phrase_names(_phrase_words(text), catalog, spec, multiword_only=True)
     if take(r"sin (?:voz|voces|letra)|(?:without|no) (?:vocals?|singing|lyrics)|instrumental(?:es|s)?"):
         spec["voice"] = "instrumental"
@@ -1197,11 +1204,8 @@ def _row_styles(row) -> list[str]:
     return _styles(row)
 
 
-def _matches_spec(row, spec, arow, *, phrase_fields=()) -> bool:
+def _matches_spec(row, spec, arow) -> bool:
     def matches_any(field, text):
-        if field in phrase_fields:
-            words = f" {_phrase_words(text)} "
-            return any(f" {_phrase_words(value)} " in words for value in spec[field])
         return any(value.lower() in text.lower() for value in spec[field])
 
     if spec["genres"]:
@@ -1244,26 +1248,18 @@ def _matches_spec(row, spec, arow, *, phrase_fields=()) -> bool:
     return True
 
 
-def build_playlist(spec: dict | None, is_blocked=None) -> dict:
+def build_playlist(spec: dict | None, is_blocked=None, llm=None) -> dict:
     global _last_errors
     _last_errors = []
     manual = spec or {}
     spec = _norm_spec(manual)
+    if spec["text"] or "intent" in manual:
+        import playlist_assistant
+
+        return playlist_assistant.build(manual, is_blocked, llm=llm)
     lib = _library_rows()
     amap = _analysis_map()
-    phrase = bool(spec["text"])
     use_duration = not spec.get("count") or "minutes" in manual
-    phrase_fields = ()
-    if phrase:
-        parsed = _phrase_spec(spec["text"], lib, amap)
-        if parsed is None:
-            return {"paths": [], "remote": [], "spec": spec, "error": "phrase_not_understood"}
-        overrides = {key: value for key, value in spec.items()
-                     if key in manual and key != "text" and value not in (None, [], "", "any")}
-        merged = {**parsed, **overrides}
-        phrase_fields = parsed.keys() - overrides.keys()
-        spec = _norm_spec(merged)
-        use_duration = not spec.get("count") or "minutes" in merged
 
     if not lib:
         return {"paths": [], "remote": [], "spec": spec, "error": "no_library"}
@@ -1273,7 +1269,7 @@ def build_playlist(spec: dict | None, is_blocked=None) -> dict:
         if _blocked(r, is_blocked):
             continue
         a = amap.get(r["path"])
-        if not _matches_spec(r, spec, a, phrase_fields=phrase_fields):
+        if not _matches_spec(r, spec, a):
             continue
         rows.append((r, a))
     if not rows:
@@ -1308,7 +1304,7 @@ def build_playlist(spec: dict | None, is_blocked=None) -> dict:
     scored = []
     for r, a in rows:
         analyzed = a and a.get("ok") and r["path"] in idx
-        if not analyzed and not phrase:
+        if not analyzed:
             continue
         c = 1.0 if analyzed else 0.5
         if analyzed and centroid is not None:

@@ -44,7 +44,7 @@ window.bindChangelog = function (button, api, changelogUrl, settingsUrl, transla
       dialog.showModal();
       if (unread && versions.length) {
         await api(settingsUrl, { changelog_seen: versions[0].version }, "PUT");
-        dot.hidden = true;
+        document.querySelectorAll(".changelog-dot").forEach(item => { item.hidden = true; });
       }
     } catch {
       notify(translate("Couldn't load release notes"));

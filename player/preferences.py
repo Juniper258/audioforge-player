@@ -14,6 +14,7 @@ import libtools
 import lyrics_files
 import music_videos
 import playback
+import playlist_phrase_model
 import platform_compat
 import player_state
 import remote_host
@@ -59,6 +60,7 @@ def put_settings(body: dict):
         except ValueError:
             raise HTTPException(400)
     try:
+        body = body | playlist_phrase_model.settings_patch(body)
         body = body | {key: RELEASE_SETTINGS[key](body[key]) for key in body.keys() & RELEASE_SETTINGS.keys()}
     except ValueError:
         raise HTTPException(400)

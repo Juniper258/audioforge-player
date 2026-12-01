@@ -7,12 +7,15 @@ import re
 import threading
 import time
 import traceback
+import unicodedata
 from collections import Counter
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 
 import analysis
+import playlist_assistant
+import playlist_phrase_model
 import artist_metadata
 import artist_names
 import blocked_artists
@@ -722,7 +725,8 @@ def _rows_with(items):
         r = rows.get(x["path"])
         if r:
             r = dict(r); r.pop("path", None)
-            out.append(r | {"score": x.get("score"), "why": [_why_tr(w) for w in x.get("why") or []]})
+            metadata = {k: x[k] for k in ("styles", "original_year", "instrumental", "mood_fit") if k in x}
+            out.append(r | metadata | {"score": x.get("score"), "why": [_why_tr(w) for w in x.get("why") or []]})
     return out
 
 
@@ -756,22 +760,83 @@ def similar_remote(id: int, strict: float | None = None):
     return {"items": items, "error": analysis.last_error()}
 
 
+_GYM_JOKE = re.compile(r"\b(?:gym|gimnasio)\s+bien\s+pesad[oa]s?\b")
+
+
+def _gym_joke(text):
+    plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    return "jpop alegre y fiestero" if _GYM_JOKE.search(plain) else None
+
+
 @router.post("/api/playlist/build")
 def playlist_build(body: dict):
     spec = dict(body or {})
+    joke = _gym_joke(spec.get("text") if isinstance(spec.get("text"), str) else "")
+    if joke:
+        spec["text"] = joke
     if not downloader_bridge.DOWNLOADER_AVAILABLE:
         spec["new_ratio"] = 0
-    spec.setdefault("strict", player_state.settings().get("sim_strict", .8))
+    settings = player_state.settings()
+    spec.setdefault("strict", settings.get("sim_strict", .8))
     if spec.get("artist_ids"):
         spec["artists"] = list(spec.get("artists") or []) + list(spec.pop("artist_ids"))
-    res = analysis.build_playlist(spec, is_blocked=blocked_artists._isb)
+    for key in ("_existing_paths", "_replace_index"):
+        spec.pop(key, None)
+    if "intent" in spec:
+        try:
+            spec["intent"] = playlist_assistant.validate_intent(spec["intent"])
+        except ValueError:
+            raise HTTPException(422, "Invalid playlist intent")
+    if "replace" in spec:
+        ids, index = spec.get("existing_ids"), spec["replace"]
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= 200 or
+                any(type(i) is not int or not 0 < i < 2**63 for i in ids) or
+                type(index) is not int or not 0 <= index < len(ids)):
+            raise HTTPException(422, "Invalid replacement request")
+        paths = {r["id"]: r["path"] for r in player_state.q(
+            f"SELECT id, path FROM tracks WHERE id IN ({','.join('?' for _ in ids)})", ids)}
+        if any(i not in paths for i in ids):
+            raise HTTPException(404, "Song not found")
+        spec.update(_existing_paths=[paths[i] for i in ids], _replace_index=index)
+    if not spec.get("text") and "intent" not in spec and not spec.get("new_ratio"):
+        spec["intent"] = {}
+    blocked = blocked_artists.blocked_names()
+    res = analysis.build_playlist(spec, is_blocked=(lambda row: blocked_artists.is_blocked(row, blocked))
+                                  if blocked else None,
+                                  llm=lambda text, catalog: playlist_phrase_model.parse_local(text, catalog, settings))
     if res.get("error") == "phrase_not_understood":
         return {"error": res["error"], "spec": res["spec"],
-                "message": player_state.tr("I didn't understand the phrase. Try a genre, an artist, a mood, or a decade.")}
+                "message": player_state.tr("I didn't understand the phrase. Try “quiet jazz for reading” or “rock from the 90s”.")}
     if res.get("error"):
         return {"error": res["error"], "spec": res.get("spec")}
-    return {"items": _rows_with([{"path": p} for p in res.get("paths") or []]),
-            "remote": res.get("remote") or [], "spec": res.get("spec")}
+    details = res.get("details", [{"path": p} for p in res.get("paths") or []])
+    items = _rows_with(details)
+    interpretation = res.get("interpretation")
+    notices = []
+    missing = set(res.get("missing_genres", []))
+    if interpretation:
+        labels = []
+        for index, chip in enumerate(interpretation["chips"]):
+            name = chip.get("name", chip.get("value"))
+            if chip["key"] == "exclude" and chip["field"] != "artists":
+                name = player_state.tr(str(name))
+            label = player_state.tr(chip["label"], name=name)
+            if chip.get("range"):
+                start, end = chip["range"]
+                label += f" ({start}–{end})" if end != 9999 else f" (≥{start})"
+            chip["text"] = label
+            labels.append(label)
+            if chip["key"] == "genres" and chip["value"] in missing:
+                notice = "Your library has no {name} tracks"
+                notices.append({"label": notice, "name": chip["value"], "chip": index,
+                                "text": player_state.tr(notice, name=label)})
+        interpretation["summary"] = " · ".join(labels)
+        if joke:
+            interpretation["summary"] = "💪 " + player_state.tr("Heavy gym session") + " · " + interpretation["summary"]
+    relaxed = res.get("relaxed", [])
+    return {"items": items, "remote": res.get("remote") or [], "spec": res.get("spec"),
+            "interpretation": interpretation, "notices": notices,
+            "relaxed": [player_state.tr(r) for r in relaxed], "relaxed_labels": relaxed}
 
 
 @router.post("/api/playlist/build/save")

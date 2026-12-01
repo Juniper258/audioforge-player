@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+- Fix the playlist assistant returning unrelated songs: it now understands Spanish and English requests, genres and their regional variants, eras ("old school", "90s"), moods, activities and exclusions ("without trap").
+- "Like X" requests now find artists from the same scene instead of only X, and "the most danceable" style requests pick the extremes of your library.
+- Review what the assistant understood as filters you can remove, regenerate the list, or replace a single song before saving.
+- When your library has no songs of a genre, the assistant says so instead of filling the list with unrelated tracks.
+- Show "What's new" in the profile menu of the phone page so the bell no longer covers the top bar.
+- Align the speed button with the other player bar icons.
+
 ## 1.1.0
 
 - Adjust playback speed from 0.50× to 2.00× with pitch correction on desktop and phone.

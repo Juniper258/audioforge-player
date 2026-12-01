@@ -3665,7 +3665,7 @@ const chipsWhy = w => w && w.length ? `<div class="simchips">${w.map(x => `<span
 function simLibRow(t) {
   return `<div class="recrow simrow" data-playone="${t.id}">${img(t.cover)}
     <div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}${t.album ? " · " + esc(t.album) : ""}</div>${chipsWhy(t.why)}</div>
-    <div class="acts"><button class="secbtn" data-simq="${t.id}" title="${_t("Add to end of queue")}">+ ${_t("Queue")}</button>${t.rm !== undefined ? `<button class="secbtn" data-pbrm="${t.rm}" title="${_t("Remove from this playlist")}">${IC.x}</button>` : ""}</div></div>`;
+    <div class="acts"><button class="secbtn" data-simq="${t.id}" title="${_t("Add to end of queue")}">+ ${_t("Queue")}</button>${t.rm !== undefined ? `<button class="secbtn" data-pbreplace="${t.rm}">${_t("Replace song")}</button><button class="secbtn" data-pbrm="${t.rm}" title="${_t("Remove from this playlist")}">${IC.x}</button>` : ""}</div></div>`;
 }
 function simExtRow(x, why) {
   if (!x.deezer_id) return "";
@@ -3767,31 +3767,95 @@ function pbSpecNow() {
 async function pbRun() {
   const spec = pbSpecNow();
   try { localStorage.setItem("pbSpec", JSON.stringify(spec)); } catch {}
-  if (!spec.text && !spec.genres.length && !spec.artists.length && !spec.moods.length && !spec.bpm && !spec.years && !spec.energy) return toast(_t("Type what you want to hear or pick a filter"));
-  $("#pbgo").disabled = true; $("#pbmsg").textContent = _t("Picking songs…");
-  const r = await api("/api/playlist/build", spec).catch(e => ({ error: e.message }));
-  if (!location.hash.startsWith("#pbuild")) return;
-  $("#pbgo").disabled = false; $("#pbmsg").textContent = "";
+  if (!spec.text && !spec.genres.length && !spec.artists.length && !spec.moods.length && !spec.bpm && !spec.years && !spec.energy && spec.voice === "any" && !spec.minutes) return toast(_t("Type what you want to hear or pick a filter"));
+  await pbRequest(spec);
+}
+let pbPending = false;
+async function pbRequest(spec, replace = null) {
+  if (pbPending) return;
+  pbPending = true;
+  const go = $("#pbgo"), status = $("#pbmsg"), box = $("#pbres");
+  go.disabled = true;
+  status.textContent = _t("Picking songs…");
+  const previous = PB;
+  const body = replace === null ? spec : { ...spec, replace, existing_ids: previous.items.map(t => t.id) };
+  const r = await api("/api/playlist/build", body).catch(e => ({ error: e.message }));
+  pbPending = false;
+  go.disabled = false;
+  status.textContent = "";
+  if ($("#pbres") !== box) return;
   if (r.error) {
-    $("#pbmsg").textContent = r.message || (r.error === "no_results" ? _t("No songs match all that. Remove a filter.") : _t("Failed: ") + r.error);
+    status.textContent = (r.error === "phrase_not_understood"
+      ? _t("I didn't understand the phrase. Try “quiet jazz for reading” or “rock from the 90s”.") : r.message) || (r.error === "no_results" ? _t("No songs match all that. Remove a filter.") : _t("Failed: ") + r.error);
     return;
   }
-  PB = { spec, items: r.items, remote: r.remote || [], name: spec.text || [...spec.moods, ...spec.genres, ...spec.artists].slice(0, 3).join(", ") || _t("My playlist") };
+  if (replace !== null) {
+    if (!r.items.length) return toast(_t("No matching replacement found"));
+    previous.items[replace] = r.items[0];
+  } else {
+    const name = spec.text || previous?.name || _t("My playlist");
+    PB = { spec: r.spec || spec, items: r.items, remote: r.remote || [], name,
+      interpretation: r.interpretation, relaxed: r.relaxed_labels || r.relaxed || [], notices: r.notices || [] };
+  }
   pbShow();
+}
+function pbRemoveChip(chip) {
+  const intent = structuredClone(PB.spec);
+  const remove = terms => terms.filter(value => JSON.stringify(value) !== JSON.stringify(chip.value));
+  if (chip.key === "exclude") {
+    intent.exclude[chip.field] = remove(intent.exclude[chip.field]);
+  } else if (chip.key === "relative") {
+    delete intent.relative[chip.value];
+  } else if (Array.isArray(intent[chip.key]) && ["genres", "artists", "moods", "contexts", "regions"].includes(chip.key)) {
+    intent[chip.key] = remove(intent[chip.key]);
+    if (intent.extreme && ["moods", "contexts"].includes(chip.key)) {
+      intent.extreme = remove(intent.extreme);
+    }
+  } else {
+    delete intent[chip.key];
+    if (chip.key === "minutes") {
+      intent.has_duration = false;
+      if (!intent.count) intent.count = Math.max(1, PB.items.length);
+    }
+  }
+  return pbRequest({ intent });
 }
 function pbShow() {
   const box = $("#pbres"); if (!box || !PB) return;
   const mins = Math.round(PB.items.reduce((a, t) => a + (t.duration || 0), 0) / 60);
+  const chips = PB.interpretation?.chips || [];
+  const chipText = c => {
+    let name = c.name ?? c.value;
+    if (c.key === "exclude" && c.field !== "artists") name = _t(String(name));
+    const label = _t(c.label, { name });
+    if (!c.range) return label;
+    const [start, end] = c.range;
+    return `${label} (${end === 9999 ? `≥${start}` : `${start}–${end}`})`;
+  };
+  const hasTracks = PB.items.length || PB.remote.length;
   PB.items.forEach(x => { const b = byId.get(x.id); if (b) x.cover = b.cover; });
-  box.innerHTML = PB.items.length || PB.remote.length ? `<h2>${_t("Your playlist")} <span class="muted" style="font-size:13px">${_t("{n} songs", { n: PB.items.length })} · ${mins} min · ${_t("ordered to flow")}</span></h2>
-    <div class="simtop"><button class="secbtn" id="pbplay">${_t("Play")}</button><button class="secbtn" id="pbagain">${_t("Again")}</button><button class="secbtn" id="pbsave">${_t("Save as playlist")}</button></div>
-    ${PB.items.map((t, i) => simLibRow({ ...t, why: [], rm: i })).join("")}
+  box.innerHTML = `${chips.length ? `<div class="chips" aria-label="${_t("I understood")}">${chips.map((c, i) =>
+    `<button class="chip" data-pbchip="${i}" aria-label="${esc(_t("Remove {name}", { name: chipText(c) }))}">${esc(chipText(c))} ×</button>`).join("")}</div>` : ""}
+    ${PB.notices.map(n => `<div class="muted">${esc(_t(n.label, { name: _t(n.name) }))}
+      <button class="secbtn" data-pbchip="${n.chip}">${esc(_t("Remove {name}", { name: _t(n.name) }))}</button></div>`).join("")}
+    ${PB.relaxed.map(message => `<div class="muted">${esc(_t(message))}</div>`).join("")}
+    ${hasTracks ? `<h2>${_t("Your playlist")} <span class="muted" style="font-size:13px">${_t("{n} songs", { n: PB.items.length })} · ${mins} min · ${_t("ordered to flow")}</span></h2>
+    <div class="simtop"><button class="secbtn" id="pbplay">${_t("Play")}</button><button class="secbtn" id="pbagain">${_t("Regenerate")}</button><button class="secbtn" id="pbsave">${_t("Save as playlist")}</button></div>
+    ${PB.items.map((t, i) => simLibRow({ ...t, rm: i })).join("")}
     ${PB.remote.length ? `<h2>${_t("To download")} <span class="muted" style="font-size:13px">${_t("they sound like your playlist")}</span></h2>${PB.remote.map(x => simExtRow(x)).join("")}` : ""}`
-    : `<div class="empty2">${_t("No songs match all that. Remove a filter.")}</div>`;
-  if (!PB.items.length && !PB.remote.length) return;
-  box.querySelectorAll("[data-pbrm]").forEach(b => b.onclick = e => { e.stopPropagation(); PB.items.splice(+b.dataset.pbrm, 1); pbShow(); });
+    : PB.notices.length ? "" : `<div class="empty2">${_t("No songs match all that. Remove a filter.")}</div>`}`;
+  box.querySelectorAll("[data-pbchip]").forEach(b => b.onclick = () => pbRemoveChip(chips[+b.dataset.pbchip]));
+  if (!hasTracks) return;
+  box.querySelectorAll("[data-pbrm]").forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    if (!pbPending) { PB.items.splice(+b.dataset.pbrm, 1); pbShow(); }
+  });
+  box.querySelectorAll("[data-pbreplace]").forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    pbRequest({ intent: PB.spec }, +b.dataset.pbreplace);
+  });
   $("#pbplay").onclick = () => playIds(PB.items.map(t => t.id), 0, false, { type: "mix", name: PB.name });
-  $("#pbagain").onclick = pbRun;
+  $("#pbagain").onclick = () => pbRequest({ intent: PB.spec, variation: Date.now() });
   $("#pbsave").onclick = () => pbSave(PB.items.map(t => t.id), PB.name);
   recPaint();
 }
@@ -3810,6 +3874,11 @@ function simSettings(s) {
     <label>${_t("Songs to add")} <input type="number" min="1" max="25" id="autodjCount" value="${s.autodj_count}"></label>
     <label>${_t("Upcoming songs left before adding more (0 = last song)")} <input type="number" min="0" id="autodjWhen" value="${s.autodj_when}"></label>
     <label>${_t("Similar songs: default strictness")} ${strictBox(s.sim_strict ?? 0.8)}</label>
+    <details><summary>${_t("Local playlist phrase parser")}</summary>
+    <label class="ck"><input type="checkbox" id="playlistLlmEnabled" ${s.playlist_llm_enabled ? "checked" : ""}> ${_t("Use a local model to interpret playlist requests")}</label>
+    <label>${_t("Local endpoint URL")} <input type="url" id="playlistLlmUrl" value="${esc(s.playlist_llm_url || "")}"></label>
+    <label>${_t("Local model name")} <input type="text" id="playlistLlmModel" value="${esc(s.playlist_llm_model || "")}"></label>
+    </details>
     <div class="rset"><span class="muted" id="sanst">${_t("Checking the audio analysis…")}</span> <button class="secbtn" id="sango">${_t("Analyze now")}</button></div>`;
 }
 function simSettingsWire() {
@@ -3823,6 +3892,15 @@ function simSettingsWire() {
     };
   }
   $("#simst").onchange = () => api("/api/settings", { sim_strict: +$("#simst").value }, "PUT").then(() => toast(_t("Strictness saved")));
+  for (const [id, key] of [["playlistLlmEnabled", "playlist_llm_enabled"],
+    ["playlistLlmUrl", "playlist_llm_url"], ["playlistLlmModel", "playlist_llm_model"]]) {
+    const input = $("#" + id);
+    input.onchange = async () => {
+      if (!input.reportValidity()) return;
+      try { await api("/api/settings", { [key]: input.type === "checkbox" ? input.checked : input.value }, "PUT"); }
+      catch (e) { toast(e.message); }
+    };
+  }
   $("#sango").onclick = async () => { await api("/api/analysis/start", {}).catch(() => {}); toast(_t("Analyzing in the background")); anPaint(); };
   anPaint();
 }

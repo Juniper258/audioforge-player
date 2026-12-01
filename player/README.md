@@ -51,6 +51,8 @@ Start the desktop app with `uvicorn server:app --app-dir player`. The mobile ASG
 | `music_disks.py` | Disk identity and path helpers. `music_disks.lua` is the mpv script that reports disk read errors. |
 | `music_videos.py` | Official music-video matching. |
 | `analysis.py` | Similar-song queries over the analysis database. |
+| `playlist_assistant.py` | Playlist phrase rules, cached library evidence, ranking, and sequencing. |
+| `playlist_phrase_model.py` | Opt-in phrase parsing with a local chat-completions HTTP endpoint such as llama.cpp or Ollama. |
 | `analyze_worker.py` | Library analyzer and on-demand FFmpeg waveform peak extraction. |
 | `libtools.py` | Library maintenance helpers: tags, duplicates, backups. |
 | `transfer.py` | Data export and import. |
