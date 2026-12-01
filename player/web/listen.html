@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="theme-app">
 <head>
 <script src="i18n.js"></script>
 <script src="updates.js"></script>
@@ -16,7 +16,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script>try{if(localStorage.getItem("af_design")!=="classic")document.documentElement.classList.add("theme-app")}catch(e){document.documentElement.classList.add("theme-app")}</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="AudioForge">
@@ -378,10 +377,6 @@ html:not(.desk) #now:not([hidden]) ~ #connbar, html:not(.desk) #lyr:not([hidden]
 
 .eq{ display:inline-flex; align-items:flex-end; gap:2px; width:14px; height:12px; margin-right:6px; vertical-align:-1px; }
 .eq i{ flex:1; background:var(--accent); border-radius:1px; height:30%; }
-body.playing .eq i{ animation:eq .9s ease-in-out infinite alternate; }
-.eq i:nth-child(2){ animation-delay:-.3s !important; }
-.eq i:nth-child(3){ animation-delay:-.6s !important; }
-@keyframes eq{ from{ height:25%; } to{ height:100%; } }
 
 @media (max-height:660px){
   .cover{ width:min(100%,34vh); }
@@ -390,8 +385,8 @@ body.playing .eq i{ animation:eq .9s ease-in-out infinite alternate; }
 }
 
 html.desk body{ padding-top:0; }
-html.desk #lib{ display:block !important; position:fixed; left:8px; top:8px; bottom:96px; width:var(--sbw, 330px); max-width:none; margin:0; overflow-y:auto; overflow-x:hidden; background:var(--panel); border-radius:10px; padding:12px 12px 16px; z-index:3; animation:none; scrollbar-width:thin; }
-html.desk .view:not(#lib){ max-width:none; margin:8px 8px 0 calc(var(--sbw, 330px) + 16px); padding:16px 28px 110px; border-radius:10px; min-height:calc(100vh - 104px); }
+html.desk #lib{ display:block !important; position:fixed; left:8px; max-width:none; margin:0; overflow-y:auto; overflow-x:hidden; z-index:3; animation:none; scrollbar-width:thin; }
+html.desk .view:not(#lib){ min-height:calc(100vh - 104px); }
 html.desk #list, html.desk #art, html.desk #dl, html.desk #que{ background:var(--panel); }
 html.desk #list > *, html.desk #art > *, html.desk #dl > *, html.desk #que > *{ max-width:1100px; margin-left:auto; margin-right:auto; }
 html.desk .view.in, html.desk #now.in, html.desk #lyr.in, html.desk #que.in{ animation:viewIn .22s cubic-bezier(.2,.8,.2,1) both; }
@@ -435,11 +430,10 @@ html.desk #lib .tabs{ margin-left:-12px; margin-right:-12px; padding-left:12px; 
 html.desk .res{ display:block; cursor:col-resize; z-index:4; }
 html.desk .res::after{ content:""; display:block; width:2px; height:100%; margin:0 auto; border-radius:2px; background:transparent; transition:background .15s; }
 html.desk .res:hover::after, html.desk .res.drag::after{ background:rgba(255,255,255,.35); }
-html.desk #sbRes{ position:fixed; top:8px; bottom:96px; left:calc(var(--sbw, 330px) + 6px); width:12px; }
+html.desk #sbRes{ position:fixed; width:12px; }
 html.desk #nowRes{ align-self:stretch; min-height:60vh; }
 html.desk.resizing, html.desk.resizing *{ cursor:col-resize !important; }
-html.desk #dbar{ display:grid; grid-template-columns:minmax(180px,1fr) minmax(0,1.6fr) minmax(180px,1fr); align-items:center; gap:16px;
-  position:fixed; left:0; right:0; bottom:0; height:88px; padding:0 16px; background:#000; z-index:7; }
+html.desk #dbar{ align-items:center; padding:0 16px; z-index:7; }
 #dbar .dl{ display:flex; align-items:center; gap:12px; min-width:0; cursor:pointer; }
 #dbar #miniCover{ width:56px; height:56px; border-radius:6px; object-fit:cover; background:#2a2a2a; flex:none; }
 #dbar .tx{ min-width:0; }
@@ -465,7 +459,7 @@ html.desk #dbar{ display:grid; grid-template-columns:minmax(180px,1fr) minmax(0,
 #dbar .dr .icon.on{ color:var(--accent); }
 #vol{ width:110px; accent-color:var(--accent); cursor:pointer; }
 html.desk #toast{ bottom:104px; }
-html.desk #pickbar{ bottom:104px; left:calc(var(--sbw, 330px) + 16px); }
+html.desk #pickbar{ bottom:104px; }
 html.desk .dlg, html.desk #shareDlg{ align-items:center; }
 html.desk .dlg .sheet, html.desk #shareDlg .sheet{ border-radius:16px; padding-bottom:14px; }
 html:not([data-downloader]) [data-requires-downloader] { display: none !important; }
@@ -717,8 +711,6 @@ html.theme-app :is(.setBtn, #drawer .avatar) b.ini {
   font-weight: 800;
   line-height: 1;
 }
-
-html.theme-app .top .setBtn svg { display: none; }
 
 html.theme-app h1#greet.greet {
   margin: calc(14px * var(--dens)) 0;
@@ -1048,21 +1040,9 @@ html.theme-app:not(.desk, [data-libview="list"])[data-libtab="albums"] #libSortR
   height: 18px;
 }
 
-html.theme-app #setDlg .sheet {
-  max-height: 86vh;
-  overflow-y: auto;
-}
+html.theme-app #set .ap { margin-block: 8px; }
 
-html.theme-app :is(#setDlg, #set) .ap { margin-block: 8px; }
-
-html.theme-app :is(#setDlg, #set) h3.ap-h {
-  margin: 18px 0 6px;
-  color: var(--muted);
-  font-size: calc(13px * var(--fs));
-  text-transform: uppercase;
-}
-
-html.theme-app :is(#setDlg, #set) .ap-row {
+html.theme-app #set .ap-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1071,14 +1051,14 @@ html.theme-app :is(#setDlg, #set) .ap-row {
   padding-block: 3px;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-l {
+html.theme-app #set .ap-l {
   flex: 1 1 auto;
   min-width: 0;
   font-size: calc(15px * var(--fs));
   overflow-wrap: break-word;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-seg {
+html.theme-app #set .ap-seg {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -1088,7 +1068,7 @@ html.theme-app :is(#setDlg, #set) .ap-seg {
   background: var(--card);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-seg button {
+html.theme-app #set .ap-seg button {
   min-width: 0;
   padding: 7px 12px;
   border-radius: var(--pill);
@@ -1097,18 +1077,18 @@ html.theme-app :is(#setDlg, #set) .ap-seg button {
   font-weight: 600;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-seg button.on {
+html.theme-app #set .ap-seg button.on {
   background: var(--accent);
   color: var(--ppicon);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw {
+html.theme-app #set .ap-sw {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw .sw {
+html.theme-app #set .ap-sw .sw {
   position: relative;
   display: block;
   width: 28px;
@@ -1119,16 +1099,16 @@ html.theme-app :is(#setDlg, #set) .ap-sw .sw {
   background: var(--c);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw .sw.on {
+html.theme-app #set .ap-sw .sw.on {
   border-color: #fff;
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw .sw-pick {
+html.theme-app #set .ap-sw .sw-pick {
   background: conic-gradient(#ff526d, #ffcd50, #50dc82, #52a9ff, #b365ff, #ff526d);
 }
 
-html.theme-app :is(#setDlg, #set) .sw-pick input[type="color"] {
+html.theme-app #set .sw-pick input[type="color"] {
   margin: 0;
   position: absolute;
   inset: 0;
@@ -1138,13 +1118,13 @@ html.theme-app :is(#setDlg, #set) .sw-pick input[type="color"] {
   cursor: pointer;
 }
 
-html.theme-app :is(#setDlg, #set) :is(.ap-range, .ap-in) {
+html.theme-app #set :is(.ap-range, .ap-in) {
   width: 160px;
   max-width: 100%;
   accent-color: var(--accent);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-in {
+html.theme-app #set .ap-in {
   padding: 8px 10px;
   border: 0;
   background: var(--card);
@@ -1153,7 +1133,7 @@ html.theme-app :is(#setDlg, #set) .ap-in {
   font-size: max(16px, calc(16px * var(--fs)));
 }
 
-html.theme-app :is(#setDlg, #set) .ap-reset {
+html.theme-app #set .ap-reset {
   width: 100%;
   margin: 18px 0 4px;
   padding: 12px;
@@ -1850,12 +1830,12 @@ html.theme-app #statsBody .row .d {
 }
 
 html.theme-app :is(.qt, .cc, .row:not(.dragging, .shift), #bnav button, #homeChips button, #libTabs button,
-  :is(#setDlg, #set) .ap :is(button, .sw, .ap-range, .ap-in)) {
+  #set .ap :is(button, .sw, .ap-range, .ap-in)) {
   transition: scale var(--press-time) ease;
 }
 
 html.theme-app :is(.qt, .cc, .row:not(.dragging, .shift), #bnav button, #homeChips button, #libTabs button,
-  :is(#setDlg, #set) .ap :is(button, .sw, .ap-range, .ap-in)):active {
+  #set .ap :is(button, .sw, .ap-range, .ap-in)):active {
   scale: var(--press-scale);
   transform: none;
   filter: var(--press-filter, none);
@@ -1893,13 +1873,11 @@ html.theme-app :is(#srchIn, #setFind, #set .spage :is(.tgl, .pick, .set-pill, .a
 html.theme-app :is(.qt, .cc, .row, #homeChips button, #libTabs button, #bnav button, #mini, .setBtn, .hall,
   .hmore, .mi, .cat, #set :is(.circ, .scat, .set-act, .ap-chip, .ap-go, .ap-in),
   #drawer :is(.dprof, .dnav button), #createDlg .copt, #libSortRow :is(button, select),
-  :is(#setDlg, #set) .ap :is(button, .ap-range, .ap-in), :is(#stats, #recent) [data-back]):focus-visible,
-html.theme-app :is(#setDlg, #set) .sw-pick:has(input:focus-visible) {
+  #set .ap :is(button, .ap-range, .ap-in), :is(#stats, #recent) [data-back]):focus-visible,
+html.theme-app #set .sw-pick:has(input:focus-visible) {
   outline: 2px solid #fff;
   outline-offset: -2px;
 }
-
-html.theme-app body.playing .eq i { animation: none; }
 
 @keyframes spIn {
   from { opacity: 0; transform: translateY(10px); }
@@ -1987,7 +1965,7 @@ html.theme-app #now .cover {
   transition: var(--extra-transition, transform .45s var(--motion-ease), box-shadow .45s ease);
 }
 
-html.theme-app :is(#nowCover, #miniCover, .meta .title, .meta .artist) {
+html.theme-app :is(#nowCover, #miniCover, #lyrCover, .meta .title, .meta .artist) {
   transition: opacity var(--fade-time, .3s) ease;
 }
 
@@ -2450,7 +2428,7 @@ html.theme-app #prof .set-pill:active { background: rgba(255, 255, 255, .1); }
 html.theme-app #prof .pbio { overflow-wrap: anywhere; }
 
 </style>
-<style>html,body{touch-action:pan-x pan-y}#bnav,#miniDev,#libAdd,#libView,.ini{display:none}.pedit input{display:none}svg.li{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}svg.li.luf{fill:currentColor}.sbar svg,.search svg{width:20px;height:20px}</style>
+<style>html,body{touch-action:pan-x pan-y}.pedit input{display:none}svg.li{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}svg.li.luf{fill:currentColor}.sbar svg,.search svg{width:20px;height:20px}</style>
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
 </head>
 <body>
@@ -2460,13 +2438,13 @@ html.theme-app #prof .pbio { overflow-wrap: anywhere; }
 <div id="expired" class="strip" hidden data-i18n>Link expired: scan the QR again in the player's Settings</div>
 
 <section class="view" id="home" hidden>
-  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b><svg class="li" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><div class="hchips" id="homeChips"><button class="on" data-hchip="all" data-i18n>All</button><button data-hchip="playlists" data-i18n>Playlists</button><button data-hchip="albums" data-i18n>Albums</button><button data-hchip="artists" data-i18n>Artists</button></div></div>
+  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b></button><div class="hchips" id="homeChips"><button class="on" data-hchip="all" data-i18n>All</button><button data-hchip="playlists" data-i18n>Playlists</button><button data-hchip="albums" data-i18n>Albums</button><button data-hchip="artists" data-i18n>Artists</button></div></div>
   <h1 class="greet" id="greet"></h1>
   <div id="homeBody"><div class="muted" data-i18n>Loading…</div></div>
 </section>
 
 <section class="view" id="lib">
-  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b><svg class="li" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><h1 data-i18n>Listen</h1><button class="icon" id="libAdd" aria-label="Create"><svg class="li" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button class="icon" id="dlBtn" data-requires-downloader aria-label="Download songs"><svg class="li" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></button><a class="chip" href="./" data-i18n>Control the PC</a></div>
+  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b></button><h1 data-i18n>Listen</h1><button class="icon" id="libAdd" aria-label="Create"><svg class="li" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button class="icon" id="dlBtn" data-requires-downloader aria-label="Download songs"><svg class="li" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></button><a class="chip" href="./" data-i18n>Control the PC</a></div>
   <div class="search"><svg class="li" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" id="search" placeholder="Search songs, playlists, albums" autocomplete="off"></div>
   <div class="tabs" id="libTabs">
     <button data-tab="playlists" data-i18n>Playlists</button><button data-tab="albums" data-i18n>Albums</button><button data-tab="artists" data-i18n>Artists</button><button data-tab="genres" data-i18n>Genres</button><button data-tab="songs" data-i18n>Songs</button>
@@ -2545,14 +2523,6 @@ html.theme-app #prof .pbio { overflow-wrap: anywhere; }
   <div class="row2"><button class="pill" id="profCancel" data-i18n>Cancel</button><button class="pill go" id="profSave" data-i18n>Save</button></div>
 </div></div>
 
-<div id="setDlg" class="dlg" hidden><div class="sheet">
-  <h2 style="margin:4px 4px 12px;font-size:18px" data-i18n>Design</h2>
-  <button class="mi" data-theme="new"><span data-i18n>New design</span><small></small></button>
-  <button class="mi" data-theme="classic"><span data-i18n>Previous design</span><small></small></button>
-  <div id="classicUpdateSettings"></div>
-  <button class="mi muted2" id="setClose" data-i18n>Close</button>
-</div></div>
-
 <div id="drawer" hidden>
   <aside class="dpanel" role="dialog" aria-modal="true" aria-label="Menu">
     <button class="dprof" data-go="prof"><span class="avatar"><b class="ini"></b></span><span class="tx"><b id="dName"></b><small data-i18n>View profile</small></span></button>
@@ -2627,7 +2597,7 @@ html.theme-app #prof .pbio { overflow-wrap: anywhere; }
   </div>
   <div class="nowbar">
     <button class="icon" id="devBtn" aria-label="Listen on"><svg class="li" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button>
-    <button class="qchip" id="qualBtn"><span id="qualName" hidden></span><small id="qualNote"></small></button>
+    <button class="qchip" id="qualBtn"><small id="qualNote"></small></button>
     <span style="flex:1"></span>
     <button class="icon" id="lyrBtn" aria-label="Lyrics"><svg class="li" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
     <button class="icon" id="queBtn" aria-label="Queue"><svg class="li" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M10 12H3"/><path d="M10 19H3"/><path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z"/></svg></button>
@@ -2676,7 +2646,7 @@ applyI18n();
   var au = $("#au");
   var DESKQ = matchMedia("(min-width: 900px)"), DESK = DESKQ.matches && !matchMedia("(pointer: coarse)").matches;
   document.documentElement.classList.toggle("desk", DESK);
-  var NEWUI = document.documentElement.classList.contains("theme-app"), songRgb = null;
+  var songRgb = null;
   var S = { queue: [], order: [], pos: -1, shuffle: false, repeat: false, ctx: "", lyr: null, lyrFor: null, cur: -1, pick: null };
   var store = { get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
                 set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -2717,7 +2687,7 @@ applyI18n();
     musicVideo.sync($("#now").hidden ? null : $("#nowCover").parentElement, tk && tk.id,
       pcSet.data && pcSet.data.music_videos_available && pcSet.data.music_videos);
   }
-  var views = ["home", "srch", "lib", "list", "now", "lyr", "que", "art", "dl", "set", "stats", "recent", "prof"], hist = ["lib"];
+  var views = ["home", "srch", "lib", "list", "now", "lyr", "que", "art", "dl", "set", "stats", "recent", "prof"], hist = ["home"];
   var histO = [null], openNow = {}, navBack = false;
   function remember(v, f, a) { openNow[v] = { f: f, a: a }; }
   function goBack(skipNow) {
@@ -2730,7 +2700,7 @@ applyI18n();
   function show(v, push) {
     if (v === "dl" && !downloaderAvailable()) return;
     if (navBack) push = false;
-    if (DESK && v === "lib") v = NEWUI ? "home" : cur() ? "now" : "lib";
+    if (DESK && v === "lib") v = "home";
     if (v !== "now") S.lyrAuto = false;
     var was = views.filter(function (x) { return !$("#" + x).hidden; })[0];
     views.forEach(function (x) { $("#" + x).hidden = x !== v; });
@@ -2787,7 +2757,7 @@ applyI18n();
     return c && c.type ? (c.type === "cellular" ? "mobile" : "wifi") : LAN ? "wifi" : "mobile";
   }
   function quality() {
-    return (NEWUI && store.get(netKind() === "mobile" ? "af_qm" : "af_qw")) || store.get("af_q") || "small";
+    return store.get(netKind() === "mobile" ? "af_qm" : "af_qw") || store.get("af_q") || "small";
   }
   function small(t) {
     var q = quality(), f = (t.fmt || "").toUpperCase();
@@ -2803,16 +2773,14 @@ applyI18n();
   }
   function qualLabel() {
     var q = quality();
-    $("#qualName").textContent = t("Quality");
     var lv = LEVELS.filter(function (l) { return l[0] === q; })[0] || LEVELS[3];
-    $("#qualNote").textContent = q === "auto" ? "Auto · " + (LAN ? t("original") : "AAC") : q === "small" && !NEWUI ? t("Data saver") : t(lv[1]);
+    $("#qualNote").textContent = q === "auto" ? "Auto · " + (LAN ? t("original") : "AAC") : t(lv[1]);
     $("#qualBtn").title = q === "auto" ? (LAN ? t("At home: original files.") : t("Outside home: compressed (AAC 192 kbps) to save data and battery."))
       : q === "orig" ? t("Always the original file (FLAC can use a lot of data).") : t(lv[2]);
   }
   $("#qualBtn").onclick = function () {
-    if (NEWUI) { setPage = "qual"; show("set"); return; }
-    setQuality({ small: "auto", auto: "orig", orig: "small" }[quality()]);
-    toast($("#qualName").textContent + ": " + $("#qualNote").textContent);
+    setPage = "qual";
+    show("set");
   };
 
   var EQ = '<span class="eq"><i></i><i></i><i></i></span>';
@@ -3531,14 +3499,15 @@ applyI18n();
   var accentKey;
   function setAccent(c) {
     var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-    if (NEWUI) { songRgb = c; c = themeAccent(c); }
+    songRgb = c;
+    c = themeAccent(c);
     var lum = 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]), st = document.documentElement.style;
     st.setProperty("--songc", "rgb(" + c.join(",") + ")");
     st.setProperty("--songic", lum > 0.179 ? "#000" : "#fff");
     var dk = c.mono ? (c.mono === "dark" ? [24, 24, 26] : [36, 36, 38])
       : hsl2rgb.apply(null, (function (h) { return [h[0], Math.min(h[1], 0.55), 0.24]; })(rgb2hsl(c[0], c[1], c[2])));
     st.setProperty("--accentdk", "rgb(" + dk.join(",") + ")");
-    if (NEWUI) st.setProperty("--bg", pageBg(c));
+    st.setProperty("--bg", pageBg(c));
     var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = "rgb(" + dk.join(",") + ")";
   }
   function rgb2hsl(r, g, b) {
@@ -3623,7 +3592,6 @@ applyI18n();
   function isPaused() { return au.paused || !!S.soft; }
   function paintPP() {
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = isPaused() ? "paused" : "playing";
-    document.body.classList.toggle("playing", !isPaused());
     $("#now").classList.toggle("paused", isPaused());
     ["#pp", "#miniPP"].forEach(function (k) { $(k).classList.toggle("playing", !isPaused()); $(k).setAttribute("aria-label", isPaused() ? t("Play") : t("Pause")); });
     var mine = !isPaused() && !!cur() && S.ctxKey === openKey;
@@ -4785,7 +4753,7 @@ applyI18n();
   $("#cardClose").onclick = function () { $("#cardDlg").hidden = true; };
 
   if (DESK) {
-    if (NEWUI) $("#lib h1").textContent = t("Your Library");
+    $("#lib h1").textContent = t("Your Library");
     var dL = $("#dLeft"), dM = $("#dMid"), dR = $("#dRight"), dP = $("#dProg");
     dL.appendChild($("#miniCover")); dL.appendChild($("#mini .tx"));
     dM.insertBefore($("#now .controls"), dP);
@@ -4873,7 +4841,7 @@ applyI18n();
 
   function setQuality(q, kind) {
     var tk = cur(), before = tk ? small(tk) : 0;
-    store.set(kind === "mobile" ? "af_qm" : kind === "wifi" ? "af_qw" : "af_q", q); qualLabel();
+    store.set(kind === "mobile" ? "af_qm" : "af_qw", q); qualLabel();
     if (!STREAM && tk && small(tk) !== before) load(!au.paused, au.currentTime);
   }
 
@@ -4884,7 +4852,7 @@ applyI18n();
   function loadPcSet() {
     api("api/l/settings").then(function (d) { pcSet.data = d; pcSet.failed = false; }, function () { pcSet.failed = true; }).then(function () {
       syncMusicVideo();
-      if (pcSet.data && NEWUI) applyLook();
+      if (pcSet.data) applyLook();
       document.documentElement.toggleAttribute("data-downloader", downloaderAvailable());
       if (downloaderAvailable() && !DL.svcs) loadDlServices();
       if (!$("#set").hidden) renderSet(false);
@@ -4941,8 +4909,7 @@ applyI18n();
       { type: "act", k: "sound", label: "Sound on the PC", desc: "Crossfade, volume normalization and equalizer.", act: function () { setPage = "qual"; renderSet(true); } }
     ] },
     { id: "look", icon: "look", title: "Appearance", items: [
-      { type: "html", find: ["Color", "Background", "Corners", "Covers", "Density", "Text size", "Animations", "Greeting", "Name", "Library columns"], html: function () { return '<div class="ap" id="apBody">' + lookPanel() + "</div>"; } },
-      { type: "pill", k: "design", label: "Previous design", desc: "Go back to the classic look.", btn: "Use", act: function () { setDesign("classic"); } }
+      { type: "html", find: ["Color", "Background", "Corners", "Covers", "Density", "Text size", "Animations", "Greeting", "Name", "Library columns"], html: function () { return '<div class="ap" id="apBody">' + lookPanel() + "</div>"; } }
     ] },
     { id: "lyr", icon: "mic", title: "Lyrics", items: [
       { type: "html", find: ["Music folders", "Lyrics sources"], html: function () { return '<div id="lyricsFolderControls"></div>'; } },
@@ -5380,11 +5347,6 @@ applyI18n();
       .then(function () { btn.disabled = false; });
   };
 
-  function setDesign(v) {
-    try { localStorage.setItem("af_design", v); } catch (e) {}
-    save(); location.reload();
-  }
-
   function drawerOpen(on) {
     var d = $("#drawer"), root = document.documentElement;
     if (on) {
@@ -5394,7 +5356,7 @@ applyI18n();
     root.classList.toggle("drawer-open", on);
   }
   document.querySelectorAll(".setBtn").forEach(function (b) {
-    b.onclick = function () { if (NEWUI) drawerOpen(true); else { setMark(); $("#setDlg").hidden = false; updateControls.settings($("#classicUpdateSettings")); } };
+    b.onclick = function () { drawerOpen(true); };
   });
   $("#drawer").onclick = function (ev) {
     var go = ev.target.closest("[data-go]");
@@ -5404,7 +5366,7 @@ applyI18n();
   var edge = null;
   document.addEventListener("touchstart", function (e) {
     var p = e.touches[0];
-    edge = NEWUI && p.clientX < 18 && $("#now").hidden ? p : null;
+    edge = p.clientX < 18 && $("#now").hidden ? p : null;
     if (document.documentElement.classList.contains("drawer-open")) edge = { clientX: p.clientX, clientY: p.clientY, close: true };
   }, { passive: true });
   document.addEventListener("touchend", function (e) {
@@ -5561,26 +5523,13 @@ applyI18n();
     else navTo(n);
   };
   $("#libAdd").onclick = function () { createSheet(true); };
-  function setMark() {
-    var th = document.documentElement.classList.contains("theme-app") ? "new" : "classic";
-    document.querySelectorAll("#setDlg [data-theme]").forEach(function (b) { b.lastChild.textContent = b.dataset.theme === th ? "\u2713" : ""; });
-    return th;
-  }
-  $("#setDlg").onclick = function (ev) {
-    var b = ev.target.closest("[data-theme]");
-    if (b) {
-      if (b.dataset.theme !== setMark()) { setDesign(b.dataset.theme); return; }
-    } else if (ev.target !== this && !ev.target.closest("#setClose")) return;
-    this.hidden = true;
-  };
-
   DESKQ.addEventListener && DESKQ.addEventListener("change", function () { save(); location.reload(); });
 
-  if (NEWUI) { hist = ["home"]; histO = [null]; }
-  if (NEWUI) { applyLook(); loadProfile(); }
+  applyLook();
+  loadProfile();
   loadPcSet();
   api("api/l/health").then(function (result) { $("#healthNotice").hidden = !result.critical; }).catch(function () {});
-  qualLabel(); paintPP(); loadLib(); restore(); show(NEWUI ? "home" : "lib", false);
+  qualLabel(); paintPP(); loadLib(); restore(); show("home", false);
   (function () {
     var m = /^#(song|pl)=(\d+)$/.exec(location.hash || ""); if (!m) return;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
