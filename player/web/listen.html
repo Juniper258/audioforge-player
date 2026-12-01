@@ -2437,6 +2437,7 @@ html.theme-app #prof .pbio { overflow-wrap: anywhere; }
 <link rel="stylesheet" href="/changelog.css">
 <style>
 #changelogMenu .changelog-dot { position: static; margin-left: auto; }
+#shareDlg .opt.pl-hide { display: none !important; }
 #topNotices { position: fixed; z-index: 90; top: calc(env(safe-area-inset-top) + 8px); left: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 html.desk #topNotices { left: auto; width: 380px; }
 #topNotices .strip { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--panel); color: var(--txt); border: 1px solid var(--line); box-shadow: 0 10px 30px #000a; font-size: 13px; font-weight: 600; line-height: 1.35; }
@@ -4364,6 +4365,9 @@ applyI18n();
     shareTk = tk;
     $("#shCover").src = cov(tk.cover); $("#shTitle").textContent = tk.title; $("#shArtist").textContent = (tk.isAlbum ? t("Album") + " · " : "") + tk.artist;
     $("#shM3u8").hidden = $("#shM3u").hidden = !tk.pid;
+    $("#shLink").classList.toggle("pl-hide", !!tk.pid);
+    $("#shCopy").classList.toggle("pl-hide", !!tk.pid);
+    $("#shOwn").classList.toggle("pl-hide", !!tk.pid);
     $("#shareDlg").hidden = false;
   }
   $("#listShare").onclick = function () {
