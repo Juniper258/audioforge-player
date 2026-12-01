@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- Show the usual placeholder instead of a broken image when a cover fails to load.
+
 ## 1.0.3
 
 - Update the lyrics cover immediately when the track changes on desktop and mobile.
