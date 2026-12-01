@@ -26,13 +26,42 @@ import os
 import signal
 import sqlite3
 import sys
+import subprocess
 import tempfile
 import time
 import traceback
+from array import array
 from pathlib import Path
 
+import platform_compat
 import store
 from runtime_logs import LogStream, write_log
+
+WAVEFORM_BUCKETS = 300
+
+
+def waveform_peaks(path):
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a:0",
+               "-af", "aresample=2000", "-ar", "2000", "-ac", "2", "-f", "s16le", "-"]
+    try:
+        result = subprocess.run(platform_compat.lower_priority(command, 19), stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=60, **platform_compat.process_flags(True))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode or not result.stdout or len(result.stdout) % 4:
+        return None
+    samples = array("h", result.stdout)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    frames = len(samples) // 2
+    peaks = bytearray()
+    for bucket in range(WAVEFORM_BUCKETS):
+        start = bucket * frames // WAVEFORM_BUCKETS
+        end = max(start + 1, (bucket + 1) * frames // WAVEFORM_BUCKETS)
+        peak = max(map(abs, samples[2 * start:2 * end]))
+        peaks.append(round(peak * 255 / 32768))
+    return bytes(peaks)
+
 
 VER = 1
 DATA = store.data_dir()

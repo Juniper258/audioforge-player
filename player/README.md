@@ -13,6 +13,7 @@ Start the desktop app with `uvicorn server:app --app-dir player`. The mobile ASG
 | `disk_runtime.py` | Disk identity, path resolution and mount monitoring. |
 | `disk_events.py` | Disk change events for desktop and mobile. |
 | `maintenance.py` | Duplicate actions, trash, tags and export/import. |
+| `mpris.py` | Desktop media metadata, transport commands and Linux D-Bus registration. |
 | `playback.py` | mpv, queue, effects, session restore and device handoff. |
 | `lyrics_api.py` | Lyrics endpoints, online providers and translation. |
 | `lyrics_files.py` | Lyrics source paths and sidecar files. |
@@ -34,13 +35,15 @@ Start the desktop app with `uvicorn server:app --app-dir player`. The mobile ASG
 | `profile_api.py` | Profile and avatar endpoints. |
 | `player_recap.py` | Listening history recap endpoints. |
 | `downloader_bridge.py` | Optional downloader discovery, integration and proxy. |
+| `waveform_api.py` | On-demand seek bar waveform extraction and cache delivery. |
 | `visualizer.py` | Audio visualization and client event stream. |
 | `updates.py` | Desktop and mobile update settings and background checks. |
 | `update_engine.py` | GitHub release metadata, minisign verification and application-directory transactions. |
 | `update_launcher.py` | Restart handoff and startup confirmation. |
+| `changelog.py` | Bundled release notes, mtime caching and unread status. |
 | `web_assets.py` | Desktop shell and shared web assets. |
 | `store.py` | Atomic JSON reads and writes, data and cache directories. |
-| `player_settings.py` | Default settings. |
+| `player_settings.py` | Playback defaults, shortcut and settings validation, and mpv filter chain. |
 | `playback_handoff.py` | Parsing of device handoff state. |
 | `lrc.py` | LRC lyrics parsing and formatting. |
 | `lyrics_translate.py` | Lyrics translation requests. |
@@ -48,7 +51,7 @@ Start the desktop app with `uvicorn server:app --app-dir player`. The mobile ASG
 | `music_disks.py` | Disk identity and path helpers. `music_disks.lua` is the mpv script that reports disk read errors. |
 | `music_videos.py` | Official music-video matching. |
 | `analysis.py` | Similar-song queries over the analysis database. |
-| `analyze_worker.py` | Separate analyzer process. |
+| `analyze_worker.py` | Library analyzer and on-demand FFmpeg waveform peak extraction. |
 | `libtools.py` | Library maintenance helpers: tags, duplicates, backups. |
 | `transfer.py` | Data export and import. |
 | `requirements_check.py` | Local dependency check and repair commands. |

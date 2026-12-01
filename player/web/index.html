@@ -183,10 +183,26 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 .slider:hover .fl { background: var(--accent); }
 .slider .kn { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fff; top: 1px; left: 0; margin-left: -6px; opacity: 0; }
 .slider:hover .kn { opacity: 1; }
+#seek.waveform-ready { height: 25px; }
+#seek.waveform-ready .tr { visibility: hidden; }
+#seekWaveform, #seekProgress { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+#seekWaveform { width: 100%; color: var(--muted); }
+#seekProgress { width: 0; background: var(--accent); opacity: .25; }
 .extra { display: flex; align-items: center; justify-content: flex-end; gap: 14px; color: var(--muted); }
 .extra button:hover { color: var(--text); }
 .extra .on { color: var(--accent); }
 .vol { width: 110px; flex: none; }
+#bspeed { display: flex; align-items: center; gap: 4px; }
+#bspeed span { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#bspeed span:empty { display: none; }
+#bspeed:disabled { opacity: .4; }
+.spdm { padding: 12px 14px 14px; min-width: 250px; }
+.spdm .spdv { font-size: 26px; font-weight: 800; text-align: center; margin: 2px 0 10px; font-variant-numeric: tabular-nums; }
+.spdm input[type=range] { width: 100%; accent-color: var(--accent); }
+.spdm .spdr { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 2px 10px; }
+.spdm .spdp { display: flex; gap: 6px; }
+.spdm .spdp button { flex: 1; text-align: center; padding: 6px 0; border-radius: 999px; background: var(--menuh); font-size: 12px; font-weight: 600; }
+.spdm .spdp button.on { background: var(--accent); color: #fff; }
 
 .fab { flex: none; } .secbtn, .pacts select { white-space: nowrap; }
 .search { min-width: 140px; }
@@ -680,9 +696,14 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
 </style>
 <style>html,body{touch-action:pan-x pan-y}</style>
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
+<link rel="stylesheet" href="/changelog.css">
+<script src="/changelog.js"></script>
 </head>
 <body>
-<div id="updateNotice" class="sgrp" style="position:fixed;top:12px;right:12px;z-index:100;background:var(--panel, Canvas);padding:10px" hidden></div>
+<div style="position:fixed;top:12px;right:12px;z-index:100;max-width:calc(100% - 24px)">
+  <div id="installedUpdateNotice" class="sgrp" style="background:var(--panel, Canvas);padding:10px" hidden></div>
+  <div id="updateNotice" class="sgrp" style="background:var(--panel, Canvas);padding:10px" hidden></div>
+</div>
 <div id="musicDiskNotice" role="status" hidden></div>
 <div id="mini">
   <div class="mcov" id="minicov"></div>
@@ -723,6 +744,7 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
       <label class="search"><svg class="lu" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <input id="q" placeholder="What do you want to listen to?" autocomplete="off"></label>
       <span class="status" id="status"></span>
+      <button type="button" class="round changelog-button" id="changelogBell" title="What's new" aria-label="What's new"><svg class="lu" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="changelog-dot" hidden></span></button>
       <button class="round" data-go="settings" title="Settings"><svg class="lu" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
     <section class="health-banner" id="healthBanner" aria-labelledby="healthTitle" hidden>
@@ -754,13 +776,14 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
         <button id="bnext" title="Next (Ctrl+→)"><svg class="lu luf" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg></button>
         <button id="brep" title="Repeat"></button>
       </div>
-      <div class="prog"><span id="tcur">0:00</span><div class="slider" id="seek"><div class="tr"><div class="fl"></div></div><div class="kn"></div></div><span id="tdur">0:00</span></div>
+      <div class="prog"><span id="tcur">0:00</span><div class="slider" id="seek"><canvas id="seekWaveform" width="600" height="25" hidden></canvas><div id="seekProgress" hidden></div><div class="tr"><div class="fl"></div></div><div class="kn"></div></div><span id="tdur">0:00</span></div>
     </div>
     <div class="extra">
       <button id="bnpv" title="Show what's playing"><svg class="lu" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m7 9.5 4 2.5-4 2.5z"/></svg></button>
       <button id="blyr" title="Full-screen lyrics (L)"><svg class="lu" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
       <button id="bque" title="Queue"><svg class="lu" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M10 12H3"/><path d="M10 19H3"/><path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z"/></svg></button>
       <button id="bsleep" title="Sleep: stop the music later"><svg class="lu" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <button id="bspeed" title="Playback speed" aria-label="Playback speed"><svg class="lu" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span id="speedLbl"></span></button>
       <button id="bmute" title="Mute"></button>
       <div class="slider vol" id="vol"><div class="tr"><div class="fl"></div></div><div class="kn"></div></div>
     </div>
@@ -1511,6 +1534,7 @@ function vSettings() {
       ${sec("updates", _t("Updates"), '<div id="desktopUpdateSettings"></div>')}
       ${sec("look", _t("Appearance"), lookPanel(s))}
       ${sec("play", _t("Playback"), `
+      <label>${_t("Audio output device")} <select id="audioDevice"><option value="auto">${_t("Automatic")}</option></select></label>
       <label>${_t("Crossfade between songs")} <span class="muted" id="sfadev">${+s.crossfade || 0} s</span>
         <input type="range" id="sfade" min="0" max="12" step="0.5" value="${+s.crossfade || 0}">
         <span class="muted" style="font-size:12.5px">${_t("0 = no crossfade. Not applied on gapless albums or with bit-perfect.")}</span></label>
@@ -1519,6 +1543,11 @@ function vSettings() {
         <span class="muted" id="sgain" style="font-size:12.5px"></span></label>
       <label class="ck"><input type="checkbox" id="bitp" ${s.bitperfect ? "checked" : ""}> ${_t("Bit-perfect playback")} <span class="muted">${_t("(no equalizer; the player at 100 % and the volume is changed in the system)")}</span></label>
       ${s.music_videos_available ? `<label class="ck"><input type="checkbox" id="sMusicVideo" ${s.music_videos ? "checked" : ""}> ${_t("Show music videos")}</label>` : ""}
+      <label class="ck"><input type="checkbox" id="dynamicNormalization" ${s.dynamic_normalization ? "checked" : ""}> ${_t("Dynamic normalization")}</label>
+      <label class="ck"><input type="checkbox" id="monoDownmix" ${s.mono ? "checked" : ""}> ${_t("Mono downmix")}</label>
+      <label class="ck"><input type="checkbox" id="balanceEnabled" ${s.balance_on ? "checked" : ""}> ${_t("Enable stereo balance")}</label>
+      <label>${_t("Stereo balance")} <output id="balanceValue">${s.balance}</output><input type="range" id="audioBalance" min="-1" max="1" step="0.05" value="${s.balance}" ${s.balance_on ? "" : "disabled"}></label>
+      <label class="ck"><input type="checkbox" id="waveformEnabled" ${s.waveform ? "checked" : ""}> ${_t("Waveform seek bar")}</label>
       <h4>${_t("Equalizer")}</h4>
       <label class="ck"><input type="checkbox" id="eqon" ${s.eq_on ? "checked" : ""}> ${_t("Equalizer on")} <span class="muted">${_t("(applied instantly)")}</span></label>
       <div id="eq" style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;opacity:${s.eq_on ? 1 : .45}"></div>
@@ -1565,10 +1594,12 @@ function vSettings() {
       </details>
       <div><button class="secbtn" id="dximpgo">${_t("Import data")}</button> <span class="muted" id="dximpout"></span></div>
 `)}
-      ${sec("keys", _t("Keyboard shortcuts"), `<div class="keys">${[[_t("Space"), _t("Play / pause")], ["Ctrl + ← / →", _t("Previous / next")], ["← / →", _t("Back / forward 5 s")], ["Ctrl + F", _t("Search")], ["L", _t("Expanded lyrics")], ["Q", _t("Queue (inside the lyrics if open)")], ["F11", _t("Full-screen lyrics")], ["Esc", _t("Exit full screen / close the lyrics / clear the selection")], [_t("Ctrl + click / Shift + click"), _t("Select several songs")]].map(([k, d]) => `<span>${k.split(" ").map(x => /^[+/]$/.test(x) ? x : `<kbd>${x}</kbd>`).join(" ")}</span><span>${d}</span>`).join("")}</div>`)}
+      ${sec("keys", _t("Keyboard shortcuts"), '<div class="keys" id="shortcutRows"></div><button class="secbtn" id="shortcutReset">' + _t("Reset shortcuts") + '</button>')}
       <details class="sgrp" style="opacity:.55"><summary class="muted" style="cursor:pointer;font-size:12px">${_t("More")}</summary><button class="secbtn" id="bmini">${_t("Mini player")}</button></details>
       </div></div>`;
     updateControls.settings($("#desktopUpdateSettings"));
+    updateShortcuts(s.shortcuts);
+    renderShortcuts();
     document.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => $("#sg-" + b.dataset.sg).scrollIntoView({ behavior: lkOn() ? "smooth" : "auto", block: "start" }));
     $("#bmini").onclick = () => miniSet(true);
     $("#healthSettings").onclick = () => loadHealth(true);
@@ -1655,6 +1686,35 @@ function vSettings() {
     drawEq(s); bindLookPanel();
     $("#srg").value = s.replaygain || "off";
     $("#sfade").oninput = () => { $("#sfadev").textContent = $("#sfade").value + " s"; };
+    for (const [id, key] of [["dynamicNormalization", "dynamic_normalization"], ["monoDownmix", "mono"], ["balanceEnabled", "balance_on"], ["audioBalance", "balance"]]) {
+      const input = $("#" + id);
+      input.onchange = async () => {
+        try {
+          const saved = await api("/api/settings", { [key]: input.type === "range" ? +input.value : input.checked }, "PUT");
+          if (key === "balance") $("#balanceValue").value = saved.balance;
+          if (key === "balance_on") $("#audioBalance").disabled = !saved.balance_on;
+        } catch (e) { toast(e.message); }
+      };
+    }
+    $("#waveformEnabled").onchange = async e => {
+      try { await api("/api/settings", { waveform: e.target.checked }, "PUT"); poll(); }
+      catch (error) { e.target.checked = !e.target.checked; toast(error.message); }
+    };
+    const output = $("#audioDevice");
+    output.disabled = true;
+    api("/api/audio-devices").then(({ devices, selected }) => {
+      for (const { name, description } of devices) {
+        if (name !== "auto") output.add(new Option(description || name, name));
+      }
+      output.value = [...output.options].some(option => option.value === selected) ? selected : "auto";
+      output.disabled = false;
+    }).catch(e => toast(e.message));
+    output.onchange = async () => {
+      output.disabled = true;
+      try { output.value = (await api("/api/settings", { audio_device: output.value }, "PUT")).audio_device; }
+      catch (e) { toast(e.message); }
+      finally { output.disabled = false; }
+    };
     $("#sfade").onchange = () => api("/api/settings", { crossfade: +$("#sfade").value }, "PUT")
       .then(() => toast(+$("#sfade").value ? _t("{n} s crossfade", { n: $("#sfade").value }) : _t("No crossfade between songs"))).catch(e => toast(e.message));
     $("#srg").onchange = async () => {
@@ -1808,7 +1868,7 @@ async function lyEditOpen(id) {
     const b = e.target.closest("[data-e]"); if (!b) return; const k = b.dataset.e;
     if (k === "x") return d.remove();
     if (k === "stamp") {
-      const p = Math.max(0, S.track && S.track.id === id ? pos.v + (S.paused ? 0 : (performance.now() - pos.at) / 1000) : 0), cs = Math.round(p * 100);
+      const p = Math.max(0, S.track && S.track.id === id ? pos.v + (S.paused ? 0 : (performance.now() - pos.at) * (S.speed || 1) / 1000) : 0), cs = Math.round(p * 100);
       const tag = `[${String(Math.floor(cs / 6000)).padStart(2, "0")}:${String(Math.floor(cs % 6000 / 100)).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}]`;
       const v = ta.value, a = v.lastIndexOf("\n", ta.selectionStart - 1) + 1; let z = v.indexOf("\n", ta.selectionStart); if (z < 0) z = v.length;
       const line = v.slice(a, z).replace(/^(\[\d+:\d+(?:\.\d+)?\])+\s*/, "");
@@ -1965,7 +2025,7 @@ function lyBarHot(e) {
 for (const ev of ["pageshow", "resize"]) window.addEventListener(ev, () => { if (document.documentElement.classList.contains("lyfull") !== (!!fsEl() && lyr.fs)) lyFullMark(); });
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
   const on = !!fsEl(); $("#lyfull").classList.toggle("on", on); lyFullMark();
-  $("#lyfull").title = on ? _t("Exit full screen (F11)") : _t("Full screen (F11)");
+  $("#lyfull").title = on ? _t("Exit full screen") : _t("Full screen");
 });
 function vLyrics() { lyFsOpen(); return vHome(); }
 let _bdKey, _bdSmall = null;
@@ -2503,20 +2563,107 @@ function visSync() {
   } else if (!want) visClose();
 }
 document.addEventListener("visibilitychange", visSync);
-api("/api/settings").then(s => { VIS_ON = s.visualizer !== false; visSync(); }).catch(() => {});
+api("/api/settings").then(s => { VIS_ON = s.visualizer !== false; visSync(); updateShortcuts(s.shortcuts); }).catch(() => {});
+
+const fmtSpeed = v => (+v).toFixed(2).replace(/\.?0+$/, "") + "×";
+function paintSpeed() {
+  const v = S.speed || 1;
+  $("#speedLbl").textContent = v === 1 ? "" : fmtSpeed(v);
+  $("#bspeed").classList.toggle("on", v !== 1);
+  if (menuEl && menuEl.classList.contains("spdm")) {
+    menuEl.querySelector(".spdv").textContent = fmtSpeed(v);
+    menuEl.querySelector("input").value = v;
+    menuEl.querySelectorAll("[data-sp]").forEach(b => b.classList.toggle("on", +b.dataset.sp === v));
+  }
+}
+async function setSpeed(value) {
+  try {
+    const saved = await api("/api/control/speed", { value });
+    S.speed = saved.speed;
+    poll();
+  } catch (e) { toast(e.message); }
+  paintSpeed();
+}
+function speedMenu(x, y) {
+  closeMenu();
+  menuEl = document.createElement("div"); menuEl.className = "menu spdm";
+  menuEl.innerHTML = `<div class="rsec">${_t("Playback speed")}</div><div class="spdv"></div>` +
+    `<input type="range" min="0.5" max="2" step="0.05" aria-label="${_t("Playback speed")}">` +
+    `<div class="spdr"><span>0.5×</span><span>1×</span><span>1.5×</span><span>2×</span></div>` +
+    `<div class="spdp">${[0.75, 1, 1.25, 1.5, 2].map(v => `<button data-sp="${v}">${fmtSpeed(v)}</button>`).join("")}</div>`;
+  document.body.appendChild(menuEl);
+  placeMenu(x, y);
+  paintSpeed();
+  const range = menuEl.querySelector("input");
+  range.oninput = () => { menuEl.querySelector(".spdv").textContent = fmtSpeed(range.value); };
+  range.onchange = () => setSpeed(+range.value);
+  menuEl.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest("[data-sp]"); if (b) setSpeed(+b.dataset.sp); };
+}
+$("#bspeed").onclick = e => {
+  e.stopPropagation();
+  const b = e.currentTarget.getBoundingClientRect();
+  speedMenu(b.left - 110, b.top);
+  placeMenu(b.left - 110, b.top - menuEl.offsetHeight - 10);
+};
+
+const mediaBridge = window.webkit?.messageHandlers?.mediaState;
+let mediaSnapshot = "";
+function sendMediaState() {
+  if (!mediaBridge) return;
+  const { track, paused, duration, pos, volume, speed, queue_len } = S;
+  const snapshot = JSON.stringify({ track, paused, duration, pos, volume, speed, queue_len });
+  if (snapshot !== mediaSnapshot) {
+    mediaSnapshot = snapshot;
+    mediaBridge.postMessage(snapshot);
+  }
+}
 
 let miniOn = false;
 const pos = { v: 0, at: 0 };
 let seeking = false, lastTrackId = null, lastQueueSig = "";
+const waveformCanvas = $("#seekWaveform"), waveformOverlay = $("#seekProgress");
+let waveformTrack = null;
+function updateWaveform() {
+  const id = S.waveform && S.track ? S.track.id : null;
+  if (id !== waveformTrack) {
+    waveformTrack = id;
+    waveformCanvas.hidden = waveformOverlay.hidden = true;
+    $("#seek").classList.remove("waveform-ready");
+    if (id !== null) fetch("/api/waveform/" + id).then(response => {
+      if (!response.ok) throw new Error(response.status);
+      return response.arrayBuffer();
+    }).then(buffer => {
+      if (waveformTrack !== id) return;
+      const peaks = new Uint8Array(buffer), draw = waveformCanvas.getContext("2d");
+      if (!draw || !peaks.length) return;
+      const { width, height } = waveformCanvas;
+      draw.clearRect(0, 0, width, height);
+      draw.fillStyle = getComputedStyle(waveformCanvas).color;
+      for (let i = 0; i < peaks.length; i++) {
+        const bar = Math.max(1, Math.round(height * peaks[i] / 255));
+        draw.fillRect(i * width / peaks.length, (height - bar) / 2, 1, bar);
+      }
+      waveformCanvas.hidden = waveformOverlay.hidden = false;
+      $("#seek").classList.add("waveform-ready");
+    }).catch(() => {});
+  }
+  const width = (S.duration ? Math.max(0, Math.min(100, 100 * S.pos / S.duration)) : 0).toFixed(2) + "%";
+  if (waveformOverlay.style.width !== width) waveformOverlay.style.width = width;
+}
 async function poll(force) {
   let st; try { st = await api("/api/state"); } catch { return; }
+  showInstalledUpdate(st.installed_update);
   if (!st.track && lastTrackId && !st.paused && !poll.gap) { poll.gap = true; setTimeout(poll, 50); return; }
   if (S.paused && !st.paused) musicVideo.close();
   poll.gap = false; S = st;
+  sendMediaState();
+  if (S.waveform || waveformTrack !== null) updateWaveform();
+  paintSpeed();
+  $("#bspeed").disabled = S.bitperfect;
   const t = S.track, changed = (t && t.id) !== lastTrackId;
   if (changed) musicVideo.detach();
   if (!seeking) {
-    const pred = pos.v + (S.paused ? 0 : (performance.now() - pos.at) / 1000);
+    const pred = pos.v + (S.paused ? 0 : (performance.now() - pos.at) * (S.speed || 1) / 1000);
     if (S.paused || changed || Math.abs(pred - S.pos) > 0.25) { pos.v = S.pos; pos.at = performance.now(); }
   }
   const left = S.duration - S.pos;
@@ -2583,7 +2730,7 @@ function setSlider(sel, f) {
   s.querySelector(".fl").style.transform = `scaleX(${px / w})`; s.querySelector(".kn").style.transform = `translateX(${px}px)`;
 }
 function tick() {
-  const cur = S.paused || seeking ? pos.v : pos.v + (performance.now() - pos.at) / 1000;
+  const cur = S.paused || seeking ? pos.v : pos.v + (performance.now() - pos.at) * (S.speed || 1) / 1000;
   const d = S.duration || 0;
   if (!seeking) { setText("#tcur", fmt(cur)); setSlider("#seek", d ? Math.min(1, cur / d) : 0); }
   setText("#tdur", fmt(d));
@@ -2612,7 +2759,7 @@ $("#bplay").onclick = () => { musicVideo.close(); return api("/api/control/toggl
 const HOLD_STEP = 10;
 function holdSkip(btn, d, tap) {
   let tm = 0, iv = 0, held = false, sum = 0;
-  const now = () => S.paused || seeking ? pos.v : pos.v + (performance.now() - pos.at) / 1000;
+  const now = () => S.paused || seeking ? pos.v : pos.v + (performance.now() - pos.at) * (S.speed || 1) / 1000;
   const stop = () => { clearTimeout(tm); clearInterval(iv); tm = iv = 0; };
   const tick = () => {
     pos.v = Math.max(0, Math.min((S.duration || 1e9) - 1, now() + d * HOLD_STEP)); pos.at = performance.now(); sum += d * HOLD_STEP;
@@ -2643,19 +2790,92 @@ $("#bnpv").onclick = () => {
   toggleRight(undefined, "np");
 };
 $("#blyr").onclick = () => lyFsToggle();
+const shortcutActions = {
+  play: ["Play / pause", () => $("#bplay").click()],
+  next: ["Next", () => $("#bnext").click()],
+  previous: ["Previous", () => $("#bprev").click()],
+  seek_forward: ["Forward 5 seconds", () => shortcutSeek(5)],
+  seek_back: ["Back 5 seconds", () => shortcutSeek(-5)],
+  volume_up: ["Raise volume", () => shortcutVolume(5)],
+  volume_down: ["Lower volume", () => shortcutVolume(-5)],
+  mute: ["Mute", () => $("#bmute").click()],
+  queue: ["Queue", () => $("#bque").click()],
+  lyrics: ["Expanded lyrics", () => $("#blyr").click()],
+  fullscreen: ["Full screen", lyFullToggle],
+  speed_up: ["Increase speed", () => shortcutSpeed(1)],
+  speed_down: ["Decrease speed", () => shortcutSpeed(-1)],
+};
+const reservedShortcuts = new Set(["Ctrl+KeyF", "Ctrl+KeyA", "Meta+KeyA", "Ctrl+KeyZ", "Meta+KeyZ"]);
+let shortcuts = {};
+function shortcutSeek(delta) {
+  if (!S.track) return;
+  pos.v = Math.max(0, Math.min(S.duration || pos.v + 5, pos.v + delta));
+  pos.at = performance.now();
+  api("/api/control/seek", { pos: pos.v }).catch(e => toast(e.message));
+}
+function shortcutVolume(delta) {
+  const value = Math.max(0, Math.min(100, (+S.volume || 0) + delta));
+  api("/api/control/volume", { value }).then(() => poll()).catch(e => toast(e.message));
+}
+function shortcutSpeed(delta) {
+  if (!S.bitperfect) setSpeed(Math.max(10, Math.min(40, Math.round((S.speed || 1) * 20) + delta)) / 20);
+}
+function shortcutCode(e) {
+  return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Meta", e.code].filter(Boolean).join("+");
+}
+function shortcutLabel(value) {
+  if (!value) return _t("Unassigned");
+  const keys = { Space: _t("Space"), ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+  return value.split("+").map(key => keys[key] || key.replace(/^(Key|Digit)/, "")).join(" + ");
+}
+function updateShortcuts(value) {
+  shortcuts = value || {};
+  for (const [action, selector] of Object.entries({ play: "#bplay", next: "#bnext", previous: "#bprev", lyrics: "#blyr", queue: "#bque" })) {
+    $(selector).title = _t(shortcutActions[action][0]) + (shortcuts[action] ? " (" + shortcutLabel(shortcuts[action]) + ")" : "");
+  }
+}
+function renderShortcuts() {
+  const rows = $("#shortcutRows");
+  if (!rows) return;
+  rows.innerHTML = Object.entries(shortcutActions).map(([action, [label]]) =>
+    `<span>${esc(_t(label))}</span><button class="secbtn" data-shortcut="${action}">${esc(shortcutLabel(shortcuts[action]))}</button>`).join("");
+  const save = async value => {
+    try { updateShortcuts((await api("/api/settings", { shortcuts: value }, "PUT")).shortcuts); }
+    catch (e) { toast(e.message); }
+    renderShortcuts();
+  };
+  for (const button of rows.querySelectorAll("[data-shortcut]")) {
+    const action = button.dataset.shortcut;
+    button.onclick = () => { button.dataset.capture = "1"; button.textContent = _t("Press a shortcut (Backspace clears it)"); };
+    button.onblur = () => { delete button.dataset.capture; button.textContent = shortcutLabel(shortcuts[action]); };
+    button.onkeydown = e => {
+      if (!button.dataset.capture || e.key === "Tab") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") return button.blur();
+      if (e.repeat || ["Control", "Alt", "Shift", "Meta", "AltGraph"].includes(e.key)) return;
+      const code = e.key === "Backspace" ? null : shortcutCode(e);
+      if (code && (reservedShortcuts.has(code) || Object.entries(shortcuts).some(([key, value]) => key !== action && value === code))) {
+        toast(_t("That shortcut is already in use"));
+        return;
+      }
+      delete button.dataset.capture;
+      save({ ...shortcuts, [action]: code });
+    };
+  }
+  $("#shortcutReset").onclick = () => save({});
+}
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.matches("[data-translang]")) { if (e.key === "Escape") e.target.blur(); return; }
-  if (e.key === "F11") { e.preventDefault(); return lyFullToggle(); }
+  if (e.defaultPrevented || e.isComposing || e.getModifierState("AltGraph")) return;
+  if (e.target.matches("input, textarea, select, [data-translang]") || e.target.isContentEditable) { if (e.key === "Escape") e.target.blur(); return; }
   if (e.key === "Escape" && fsEl()) { e.preventDefault(); (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-  if (e.key === "Escape" && lyr.fs && !document.querySelector(".modal-bg")) { lyFsClose(); return; }
-  if (e.code === "Space") { e.preventDefault(); $("#bplay").click(); }
-  else if (e.ctrlKey && e.key === "ArrowRight") $("#bnext").click();
-  else if (e.ctrlKey && e.key === "ArrowLeft") $("#bprev").click();
-  else if (e.key === "ArrowRight") { if (!S.track) return; pos.v = Math.min(S.duration || pos.v + 5, pos.v + 5); api("/api/control/seek", { pos: pos.v }); }
-  else if (e.key === "ArrowLeft") { if (!S.track) return; pos.v = Math.max(0, pos.v - 5); api("/api/control/seek", { pos: pos.v }); }
-  else if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); go("search"); $("#q").focus(); }
-  else if (e.key.toLowerCase() === "l") $("#blyr").click();
-  else if (e.key.toLowerCase() === "q") $("#bque").click();
+  if (document.querySelector(".modal-bg, dialog[open]")) return;
+  if (e.key === "Escape" && lyr.fs) { lyFsClose(); return; }
+  if (shortcutCode(e) === "Ctrl+KeyF") { e.preventDefault(); go("search"); $("#q").focus(); return; }
+  const action = Object.keys(shortcutActions).find(key => shortcuts[key] === shortcutCode(e));
+  if (!action || (e.code === "Space" && e.target.closest("button, a"))) return;
+  e.preventDefault();
+  if (!e.repeat || /^(seek_|volume_|speed_)/.test(action)) shortcutActions[action][1]();
 });
 
 const MINI = window.webkit && webkit.messageHandlers && webkit.messageHandlers.mini;
@@ -3586,12 +3806,22 @@ async function teMissing() {
 }
 let _anTimer = null;
 function simSettings(s) {
-  return `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sauto" ${s.autocontinue !== false ? "checked" : ""}> ${_t("Keep going with similar songs when the queue ends")}</label>
+  return `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sauto" ${s.autodj_on !== false ? "checked" : ""}> ${_t("Auto-DJ")}</label>
+    <label>${_t("Songs to add")} <input type="number" min="1" max="25" id="autodjCount" value="${s.autodj_count}"></label>
+    <label>${_t("Upcoming songs left before adding more (0 = last song)")} <input type="number" min="0" id="autodjWhen" value="${s.autodj_when}"></label>
     <label>${_t("Similar songs: default strictness")} ${strictBox(s.sim_strict ?? 0.8)}</label>
     <div class="rset"><span class="muted" id="sanst">${_t("Checking the audio analysis…")}</span> <button class="secbtn" id="sango">${_t("Analyze now")}</button></div>`;
 }
 function simSettingsWire() {
-  $("#sauto").onchange = () => api("/api/settings", { autocontinue: $("#sauto").checked }, "PUT").then(() => toast($("#sauto").checked ? _t("It will keep going when the queue ends") : _t("It will stop when the queue ends")));
+  $("#sauto").onchange = () => api("/api/settings", { autodj_on: $("#sauto").checked }, "PUT").then(() => toast($("#sauto").checked ? _t("It will keep going when the queue ends") : _t("It will stop when the queue ends")));
+  for (const [id, key] of [["autodjCount", "autodj_count"], ["autodjWhen", "autodj_when"]]) {
+    const input = $("#" + id);
+    input.onchange = async () => {
+      if (!input.value || !input.reportValidity()) return;
+      try { input.value = (await api("/api/settings", { [key]: +input.value }, "PUT"))[key]; }
+      catch (e) { toast(e.message); }
+    };
+  }
   $("#simst").onchange = () => api("/api/settings", { sim_strict: +$("#simst").value }, "PUT").then(() => toast(_t("Strictness saved")));
   $("#sango").onclick = async () => { await api("/api/analysis/start", {}).catch(() => {}); toast(_t("Analyzing in the background")); anPaint(); };
   anPaint();
@@ -4126,6 +4356,9 @@ $("#healthDismiss").onclick = () => {
   try { localStorage.setItem("af_health_dismissed", healthFingerprint); } catch {}
   $("#healthBanner").hidden = true;
 };
+const restartHandler = window.webkit?.messageHandlers?.restartPlayer;
+const showInstalledUpdate = AudioForgeInstalledUpdate($("#installedUpdateNotice"), _t,
+  restartHandler ? () => restartHandler.postMessage("") : null);
 const updateControls = AudioForgeUpdates(api, "/api/updates", _t, $("#updateNotice"));
 loadHealth();
 
@@ -4144,6 +4377,7 @@ api("/api/settings").then(s => {
   setTimeout(dlPoll, 3000);
   api("/api/recs/jobs").then(j => { RECJOBS = j; if (Object.values(j).some(x => !["done", "error", "not_found"].includes(x.state))) recPollStart(); }).catch(() => {});
 }).catch(() => {}).then(() => loadLibrary()).then(() => poll(true));
+bindChangelog($("#changelogBell"), api, "/api/changelog", "/api/settings", _t, toast);
 setInterval(poll, 700);
 loop();
 </script>

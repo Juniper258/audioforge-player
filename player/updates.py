@@ -19,6 +19,26 @@ _error = False
 _busy = False
 
 
+def _installed_version():
+    try:
+        return update_engine.version(update_engine.ROOT)
+    except (OSError, UnicodeError):
+        return None
+
+
+RUNNING_VERSION = _installed_version()
+
+
+def installed_update():
+    installed = _installed_version()
+    try:
+        if update_engine.version_tuple(installed) > update_engine.version_tuple(RUNNING_VERSION):
+            return installed
+    except ValueError:
+        pass
+    return None
+
+
 class UpdateSettings(BaseModel):
     mode: Literal["notify", "auto", "off"]
 

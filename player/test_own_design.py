@@ -95,10 +95,14 @@ const context = vm.createContext({
   HTMLMediaElement: function () {}, URLSearchParams, matchMedia: () => ({ matches: false }),
   setInterval: noop, setTimeout: noop, clearTimeout: noop, addEventListener: noop, scrollTo: noop,
   fetch: () => new Promise(noop),
-  applyI18n: noop, lyricsCover: noop, t: key => key, watchMusicDisks: noop, AudioForgeUpdates: noop,
+  applyI18n: noop, lyricsCover: noop, t: key => key, watchMusicDisks: noop,
   MusicVideo: { create: () => ({ sync: noop }) },
 });
 context.window = context;
+const { dirname, join } = require("node:path");
+for (const filename of ["changelog.js", "updates.js"]) {
+  vm.runInContext(readFileSync(join(dirname(process.argv[1]), filename), "utf8"), context);
+}
 for (const [, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   vm.runInContext(script, context);
 }
@@ -106,6 +110,13 @@ assert(classes.has("theme-app"));
 assert.equal(root.dataset.v, "home");
 assert.equal(elements.get("#home").hidden, false);
 assert.equal(elements.get("#lib").hidden, true);
+assert.equal(elements.get("#au").playbackRate, 1);
+elements.get("#phoneSpeed").value = "1.25";
+elements.get("#phoneSpeed").onchange();
+assert.equal(elements.get("#au").playbackRate, 1.25);
+assert.equal(storage.get("af_phone_speed"), 1.25);
+elements.get("#phoneSpeedReset").onclick();
+assert.equal(elements.get("#au").playbackRate, 1);
 """, str(HERE / "web/listen.html")],
         check=True,
     )

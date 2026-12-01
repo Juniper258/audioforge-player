@@ -307,25 +307,45 @@ def main():
             subprocess.Popen(["xdg-open", uri])
         return None
 
+    restart = []
+
+    def restart_app(*_):
+        restart.append(1)
+        Gtk.main_quit()
+
+    if proc:
+        ucm.register_script_message_handler("restartPlayer")
+        ucm.connect("script-message-received::restartPlayer",
+                    lambda *_: restart_app() if web.get_uri() == URL else None)
+
     web.connect("create", open_external)
     win.add(web); web.load_uri(URL)
     def show(*_):
         win.show(); win.deiconify(); win.present()
 
-    def control(action):
+    def control(action, body=None):
         try:
-            urllib.request.urlopen(urllib.request.Request(URL + "api/control/" + action, b"{}",
-                                                          {"Content-Type": "application/json"}), timeout=3)
+            urllib.request.urlopen(urllib.request.Request(URL + "api/control/" + action, json.dumps(body or {}).encode(),
+                                                          {"Content-Type": "application/json"}), timeout=3).close()
+            return True
         except OSError:
-            pass
+            return False
+
+    from mpris import create_service
+
+    media = create_service(Gio, GLib, URL, control, show)
+    if media is not None:
+        ucm.register_script_message_handler("mediaState")
+        ucm.connect("script-message-received::mediaState",
+                    lambda _manager, msg: media.update(json.loads(msg.get_js_value().to_string()))
+                    if web.get_uri() == URL else None)
 
     win.connect("delete-event", lambda *_: win.hide() or True)
-    restart = []
     menu = Gtk.Menu()
     for label, fn in ((tr("Show AudioForge Player"), show), (None, None),
                       (tr("Play / Pause"), lambda *_: control("toggle")),
                       (tr("Next"), lambda *_: control("next")), (tr("Previous"), lambda *_: control("prev")),
-                      (None, None), (tr("Restart"), lambda *_: restart.append(1) or Gtk.main_quit()),
+                      (None, None), (tr("Restart"), restart_app),
                       (tr("Quit"), lambda *_: Gtk.main_quit())):
         it = Gtk.SeparatorMenuItem() if label is None else Gtk.MenuItem(label=label)
         if fn:
@@ -343,6 +363,8 @@ def main():
     win.show_all()
     update_launcher.mark_started(TRIAL)
     Gtk.main()
+    if media is not None:
+        media.close()
     if proc:
         proc.terminate(); proc.wait(10)
     if restart:

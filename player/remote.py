@@ -26,6 +26,7 @@ import recommendations
 import remote_pages
 import remote_security
 import scrobbling
+import updates
 from applications import remote_app
 
 
@@ -97,7 +98,8 @@ def r_state(request: Request):
     s = playback.state()
     t = s["track"]
     return {k: s[k] for k in ("pos", "duration", "paused", "volume", "sleep", "error")} | {
-        "track": {k: t.get(k) for k in ("title", "artist", "album", "cover", "duration")} if t else None}
+        "track": {k: t.get(k) for k in ("title", "artist", "album", "cover", "duration")} if t else None,
+        "installed_update": updates.installed_update()}
 
 
 @mobile_router.get("/api/queue")
@@ -582,7 +584,7 @@ def l_where(request: Request, body: dict):
     if t:
         pc = {k: t.get(k) for k in ("id", "title", "artist", "cover", "duration")} | {
             "pos": pos, "paused": bool(p.get("pause"))}
-    return r | {"pc": pc}
+    return r | {"pc": pc, "installed_update": updates.installed_update()}
 
 
 @mobile_router.post("/api/l/pc/pause")

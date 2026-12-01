@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="i18n.js"></script>
+<script src="updates.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#121212">
@@ -168,6 +169,7 @@ main{
 <body>
 
 <div id="expired" class="strip" hidden data-i18n>Link expired: scan the QR again in the player's Settings</div>
+<div id="installedUpdateNotice" class="strip" hidden></div>
 <div id="errbar" class="strip" hidden></div>
 
 <main>
@@ -462,8 +464,10 @@ applyI18n();
     return t ? [t.title, t.artist, t.album, t.cover, t.duration].join("\u0001") : "";
   }
 
+  var showInstalledUpdate = AudioForgeInstalledUpdate($("#installedUpdateNotice"), window.t);
   function applyState(st) {
     if (!st) return;
+    showInstalledUpdate(st.installed_update);
     var prevKey = trackKey(S.track);
     S.track = st.track || null;
     S.duration = typeof st.duration === "number" ? st.duration : (S.track && S.track.duration) || 0;

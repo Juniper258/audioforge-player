@@ -232,6 +232,7 @@ def main(root, args, trial):
         return selfcheck(root)
     if "--headless" in args:
         return run_headless(root, trial)
+    windows_startup.log("Windows media integration (SMTC) is unavailable in this build.")
     return run_window(root, trial)
 
 

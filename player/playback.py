@@ -22,9 +22,10 @@ import platform_compat
 import player_state
 import scrobbling
 import store
+import updates
 from applications import app
 from playback_handoff import PlaybackHandoff
-from player_settings import eq_filter
+from player_settings import audio_filter, validate_speed
 
 
 router = APIRouter(dependency_overrides_provider=app)
@@ -57,15 +58,17 @@ class MPV:
         platform_compat.ipc_remove(player_state.SOCK)
         self._clear_playing()
         self.props.clear()
+        settings = player_state.settings()
         args = [
             "mpv",
             "--demuxer-readahead-secs=30", "--prefetch-playlist=yes",
             "--demuxer-max-bytes=16MiB", "--demuxer-max-back-bytes=0",
             *os.environ.get("AF_MPV_ARGS", "").split(),
+            f"--speed={playback_speed(settings)}", "--audio-pitch-correction=yes",
             "--idle=yes", "--no-video", "--audio-display=no", "--no-terminal",
             "--gapless-audio=weak", f"--input-ipc-server={player_state.SOCK}",
-            f"--volume={100 if player_state.settings().get('bitperfect') else player_state.settings()['volume']}",
-            f"--script={player_state.HERE / 'music_disks.lua'}", "--keep-open=no", "--title=AudioForge", f"--af={eq_filter(player_state.settings())}",
+            f"--volume={100 if settings.get('bitperfect') else settings['volume']}",
+            f"--script={player_state.HERE / 'music_disks.lua'}", "--keep-open=no", "--title=AudioForge", f"--af={audio_filter(settings)}",
         ]
         try:
             self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, **platform_compat.process_flags(),
@@ -83,7 +86,8 @@ class MPV:
         threading.Thread(target=self._reader, daemon=True).start()
         self.cmd("request_log_messages", "error")
         for i, p in enumerate(("pause", "time-pos", "duration", "playlist-pos", "playlist-count", "path",
-                               "volume", "loop-file", "loop-playlist", "idle-active", "playlist")):
+                               "volume", "loop-file", "loop-playlist", "idle-active", "playlist",
+                               "audio-device-list")):
             self.cmd("observe_property", i + 1, p)
 
     def _reader(self):
@@ -325,7 +329,12 @@ def set_shuffle(on: bool):
         _loadlist(rest, "append")
 
 
+def playback_speed(settings):
+    return 1.0 if settings.get("bitperfect") else settings.get("speed", 1.0)
+
+
 def state() -> dict:
+    settings = player_state.settings()
     p = mpv.props
     entry, path, pos = getattr(mpv, "interrupted", None) or mpv.playing
     cur = library.track_by_path(path) if path else None
@@ -337,16 +346,18 @@ def state() -> dict:
     next_path = pl[next_idx].get("filename") if idx >= 0 and next_idx < len(pl) else None
     next_track = player_state.q("SELECT cover FROM tracks WHERE path=?", (next_path,)) if next_path else []
     return {
+        "waveform": bool(settings.get("waveform")),
+        "speed": playback_speed(settings),
         "next_cover": next_track[0]["cover"] if next_track else None,
         "track": cur, "pos": pos, "duration": (p.get("duration") if path == p.get("path") else None) or (cur or {}).get("duration") or 0,
-        "paused": bool(p.get("pause")) or bool(p.get("idle-active")), "volume": player_state.settings().get("sys_volume", 50) if player_state.settings().get("bitperfect") else p.get("volume", player_state.settings()["volume"]),
-        "bitperfect": bool(player_state.settings().get("bitperfect")),
+        "paused": bool(p.get("pause")) or bool(p.get("idle-active")), "volume": settings.get("sys_volume", 50) if settings.get("bitperfect") else p.get("volume", settings["volume"]),
+        "bitperfect": bool(settings.get("bitperfect")),
         "index": idx, "count": p.get("playlist-count", 0),
         "repeat": "one" if p.get("loop-file") in ("inf", True) else ("all" if p.get("loop-playlist") in ("inf", True) else "off"),
         "favorite": bool(cur and player_state.q("SELECT 1 FROM favorites WHERE path=?", (cur["path"],))),
         "queue_len": len(pl), "fav_count": player_state.q("SELECT count(*) n FROM favorites")[0]["n"],
         "shuffle": ctx["shuffle"], "ctx": {"type": ctx["type"], "name": ctx["name"]},
-        "current_folder": player_state.settings()["current"],
+        "current_folder": settings["current"],
         "error": getattr(mpv, "error", None),
         "sleep": {"until": fx["sleep_until"], "eot": fx["sleep_eot"]},
         "remote": _connect_active(),
@@ -523,7 +534,37 @@ def gain_worker():
         gain_state["running"] = False
 
 
+_device_lock = threading.Lock()
+
+
+def audio_devices():
+    return mpv.props.get("audio-device-list")
+
+
+def apply_audio_device(requested=None):
+    with _device_lock:
+        device = requested if requested is not None else player_state.settings().get("audio_device", "auto")
+        devices = audio_devices()
+        if devices is not None and device not in {"auto", *(row["name"] for row in devices)}:
+            device = "auto"
+        if requested is not None or device != player_state.settings().get("audio_device", "auto"):
+            player_state.save_settings({"audio_device": device})
+        if devices is not None or requested is not None:
+            mpv.set("audio-device", device)
+        return device
+
+
+@router.get("/api/audio-devices")
+def get_audio_devices():
+    devices = audio_devices()
+    if devices is None:
+        devices = mpv.cmd("get_property", "audio-device-list", wait=True) or []
+    return {"devices": devices, "selected": player_state.settings().get("audio_device", "auto")}
+
+
 def _changed(name):
+    if name == "audio-device-list" and player_state.settings().get("audio_device", "auto") != "auto":
+        threading.Thread(target=apply_audio_device, daemon=True).start()
     if name == "time-pos":
         _on_time()
         return
@@ -651,7 +692,7 @@ def _restore_session():
 
 @router.get("/api/state")
 def get_state():
-    return state()
+    return state() | {"installed_update": updates.installed_update()}
 
 
 @router.get("/api/queue")
@@ -745,6 +786,13 @@ def control(action: str, body: dict | None = None):
         if mpv.props.get("idle-active"):
             raise HTTPException(409, player_state.tr("Nothing in the queue"))
         mpv.cmd("cycle", "pause")
+    elif action == "play":
+        if mpv.props.get("idle-active"):
+            if mpv.props.get("playlist-count"):
+                mpv.cmd("playlist-play-index", 0)
+        mpv.set("pause", False)
+    elif action == "pause":
+        mpv.set("pause", True)
     elif action == "pause-for-video":
         track = library.track_by_path(mpv.props.get("path"))
         if not track or type(body.get("id")) is not int or track["id"] != body["id"]:
@@ -767,6 +815,15 @@ def control(action: str, body: dict | None = None):
             player_state.save_settings({"sys_volume": round(min(v, 100))})
         else:
             mpv.set("volume", v)
+    elif action == "speed":
+        try:
+            speed = validate_speed(body.get("value"))
+        except ValueError:
+            raise HTTPException(400)
+        settings = player_state.save_settings({"speed": speed})
+        speed = playback_speed(settings)
+        mpv.set("speed", speed)
+        return {"ok": True, "speed": speed}
     elif action == "repeat":
         mode = body.get("mode", "off")
         mpv.set("loop-file", "inf" if mode == "one" else "no")
@@ -814,23 +871,22 @@ _cont_lock = threading.Lock()
 
 
 def _maybe_continue():
-    """When the last song of the queue starts, with no repeat or sleep timer: add 10 similar ones."""
     time.sleep(1.5)
     s = player_state.settings()
-    if not s.get("autocontinue") or fx["sleep_until"] or fx["sleep_eot"]:
+    if not s.get("autodj_on") or fx["sleep_until"] or fx["sleep_eot"]:
         return
     p = mpv.props
     pl = p.get("playlist") or []
-    pos = p.get("playlist-pos", -1)
-    if not pl or pos != len(pl) - 1 or p.get("loop-playlist") in ("inf", True) or p.get("loop-file") in ("inf", True):
+    pos = p.get("playlist-pos")
+    if pos is None or not 0 <= pos < len(pl) or len(pl) - pos - 1 > s["autodj_when"] or p.get("loop-playlist") in ("inf", True) or p.get("loop-file") in ("inf", True):
         return
     if not _cont_lock.acquire(blocking=False):
         return
     try:
-        recent = [e.get("filename") for e in pl[-5:] if e.get("filename")]
-        new = analysis.continue_queue(recent, n=10, strict=min(float(s.get("sim_strict", .8)), .75),
+        recent = [e.get("filename") for e in pl[max(0, pos - 4):pos + 1] if e.get("filename")]
+        new = analysis.continue_queue(recent, n=s["autodj_count"], strict=min(float(s.get("sim_strict", .8)), .75),
                                       exclude={e.get("filename") for e in pl}, is_blocked=blocked_artists._isb)
-        if new and (mpv.props.get("playlist") or []) and len(mpv.props["playlist"]) == len(pl):
+        if new and mpv.props.get("playlist") == pl and mpv.props.get("playlist-pos") == pos:
             for x in new:
                 mpv.cmd("loadfile", x, "append")
             ctx["original"] = list(ctx.get("original") or []) + list(new)

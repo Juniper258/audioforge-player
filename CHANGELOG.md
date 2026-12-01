@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- Adjust playback speed from 0.50× to 2.00× with pitch correction on desktop and phone.
+- Choose an audio device in Settings. If it disconnects, playback falls back to automatic output.
+- Choose when Auto-DJ starts adding similar songs and how many it adds.
+- Use Linux desktop media controls and see track metadata through MPRIS.
+- Rebind window shortcuts for playback, volume, speed, the queue, and lyrics.
+- Enable dynamic normalization, mono downmix, or stereo balance. Bit-perfect playback bypasses these effects.
+- Enable a waveform on the desktop seek bar. Peaks are generated on first use and cached.
+- Open the bell on desktop or phone to read bundled release notes. A dot marks a version you have yet to see.
+- Isolate test instances from the Cloudflare user service, save the public listening link on Linux, keep covers loading during fast scrolling, and show a restart notice when a newer version is installed.
+
 ## 1.0.4
 
 - Show the usual placeholder instead of a broken image when a cover fails to load.

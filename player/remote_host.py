@@ -2,6 +2,8 @@ import os
 import secrets
 import socket
 import subprocess
+import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from fastapi import APIRouter
 import disk_runtime
 import platform_compat
 import player_state
+import store
 from applications import app, remote_app
 
 
@@ -59,7 +62,8 @@ def remote_stop():
 def remote_info():
     on = bool(player_state.settings().get("remote_on"))
     url = f"http://{_lan_ip()}:{REMOTE_PORT}/?k={player_state.settings().get('remote_token')}" if on else ""
-    out = f"{_tunnel['url']}/listen?k={player_state.settings().get('remote_token')}" if on and _tunnel["url"] else ""
+    base = _tunnel["url"] if on else ""
+    out = _listen_url(base, player_state.settings().get("remote_token")) if base else ""
     return {"on": on, "url": url, "qr": _qr(url), "tunnel": bool(player_state.settings().get("remote_tunnel")),
             "url_out": out, "qr_out": _qr(out)}
 
@@ -74,6 +78,7 @@ def _qr(url: str) -> str:
 def remote_newkey():
     """New key: the old link (and the phones that had it) stops working."""
     player_state.save_settings({"remote_token": secrets.token_urlsafe(24)})
+    _tunnel.exported = ""
     return remote_info()
 
 
@@ -82,30 +87,70 @@ def _remote_boot():
         remote_start()
 
 
-TUNNEL_BASE = Path.home() / ".local/state/audioforge-tunnel"
+def _listen_url(base, token):
+    return f"{base}/listen?k={token}"
 
 
 class _TunnelUrl(dict):
-    """_tunnel["url"] = the current address (read from the service's file)."""
+    exported = ""
+
     def __getitem__(self, k):
-        if k == "url":
-            try:
-                return TUNNEL_BASE.read_text().strip()
-            except OSError:
-                return ""
-        return super().__getitem__(k)
+        if k != "url":
+            return super().__getitem__(k)
+        state = Path.home() / ".local/state"
+        try:
+            base = (state / "audioforge-tunnel").read_text().strip()
+        except OSError:
+            return ""
+        if base and base != self.exported and sys.platform == "linux" and _system_services_enabled():
+            token = player_state.settings().get("remote_token")
+            if token:
+                self._export(state, base, token)
+        return base
+
+    def _export(self, state, base, token):
+        try:
+            with tempfile.TemporaryDirectory(dir=state) as work:
+                path = Path(work) / "url"
+                with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+                    file.write(_listen_url(base, token) + "\n")
+                path.replace(state / "audioforge-url")
+            self.exported = base
+        except OSError:
+            pass
 
 
 _tunnel = _TunnelUrl()
 
 
+def _default_player_port():
+    for index, arg in enumerate(sys.argv[1:], start=1):
+        if arg == "--port":
+            return sys.argv[index + 1:index + 2] == ["47661"]
+        if arg.startswith("--port="):
+            return arg == "--port=47661"
+    return os.environ.get("AF_PLAYER_PORT", os.environ.get("UVICORN_PORT", "47661")) == "47661"
+
+
+def _system_services_enabled():
+    return (
+        platform_compat.tunnel_supported()
+        and os.environ.get("AF_NO_SYSTEM_SERVICES") != "1"
+        and player_state.DATA.resolve()
+        == store.default_data_dir().resolve()
+        and REMOTE_PORT == 47662
+        and _default_player_port()
+    )
+
+
+def _control_tunnel(action):
+    if _system_services_enabled():
+        subprocess.run(["systemctl", "--user", action, "audioforge-tunnel"], capture_output=True)
+
+
 def tunnel_start():
-    if not platform_compat.tunnel_supported():
-        return
-    subprocess.run(["systemctl", "--user", "start", "audioforge-tunnel"], capture_output=True)
+    _control_tunnel("start")
 
 
 def tunnel_stop():
-    if not platform_compat.tunnel_supported():
-        return
-    subprocess.run(["systemctl", "--user", "stop", "audioforge-tunnel"], capture_output=True)
+    _control_tunnel("stop")

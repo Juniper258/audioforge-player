@@ -285,3 +285,15 @@ def test_placeholder_key_only_announces_and_never_flags_error(tmp_path, monkeypa
     status = service._status()
     assert status["available"]["version"] == "1.1.0"
     assert not status["error"] and not status["installable"]
+
+
+def test_installed_update_compares_running_version_numerically(tmp_path, monkeypatch):
+    import updates as service
+
+    monkeypatch.setattr(service, "RUNNING_VERSION", "1.9.0")
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    version_file = tmp_path / "VERSION"
+    assert service.installed_update() is None
+    for version, expected in (("1.9.0", None), ("1.8.9", None), ("1.10.0", "1.10.0"), ("broken", None)):
+        version_file.write_text(version, encoding="ascii")
+        assert service.installed_update() == expected

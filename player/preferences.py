@@ -20,7 +20,7 @@ import remote_host
 import remote_security
 import store
 from applications import app, remote_app
-from player_settings import DEFAULTS, L_SETTINGS, eq_filter, validate_lyrics_sources
+from player_settings import DEFAULTS, FILTER_SETTINGS, L_SETTINGS, RELEASE_SETTINGS, audio_filter, validate_lyrics_sources
 
 
 mobile_router = APIRouter(dependency_overrides_provider=remote_app)
@@ -58,7 +58,13 @@ def put_settings(body: dict):
             body = body | {"lyrics_sources": validate_lyrics_sources(body["lyrics_sources"])}
         except ValueError:
             raise HTTPException(400)
-    s = player_state.save_settings({k: v for k, v in body.items() if k != "folder_filesystems"})
+    try:
+        body = body | {key: RELEASE_SETTINGS[key](body[key]) for key in body.keys() & RELEASE_SETTINGS.keys()}
+    except ValueError:
+        raise HTTPException(400)
+    if "audio_device" in body:
+        playback.apply_audio_device(body["audio_device"])
+    s = player_state.save_settings({k: v for k, v in body.items() if k not in ("folder_filesystems", "audio_device")})
     if "folders" in body:
         if s["current"] not in s["folders"]:
             s = player_state.save_settings({"current": s["folders"][0] if s["folders"] else ""})
@@ -67,8 +73,10 @@ def put_settings(body: dict):
     if body.get("online_artist_photos") is True:
         threading.Thread(target=artist_metadata.fill_artist_photos, daemon=True).start()
     playback.discord.poke()
-    if any(k.startswith("eq_") for k in body) or "bitperfect" in body:
-        playback.mpv.set("af", eq_filter(s))
+    if body.keys() & (FILTER_SETTINGS.keys() | {"bitperfect"}) or any(k.startswith("eq_") for k in body):
+        playback.mpv.set("af", audio_filter(s))
+    if "speed" in body or "bitperfect" in body:
+        playback.mpv.set("speed", playback.playback_speed(s))
     if "bitperfect" in body:
         if s.get("bitperfect") and platform_compat.system_volume_supported():
             out = subprocess.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], capture_output=True, text=True).stdout

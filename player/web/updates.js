@@ -1,3 +1,30 @@
+window.AudioForgeInstalledUpdate = function (host, t, restart) {
+  let dismissed, rendered;
+  return function (version) {
+    host.hidden = !version || version === dismissed;
+    if (host.hidden) return;
+    const message = t("AudioForge was updated to {version}. Restart the app to see the changes.", { version });
+    if (message === rendered) return;
+    rendered = message;
+    const status = document.createElement("span");
+    status.setAttribute("role", "status");
+    status.textContent = message;
+    host.replaceChildren(status);
+    function button(label, action) {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.textContent = t(label);
+      control.onclick = action;
+      host.append(" ", control);
+    }
+    if (restart) button("Restart", restart);
+    button("Close", () => {
+      dismissed = version;
+      host.hidden = true;
+    });
+  };
+};
+
 window.AudioForgeUpdates = function (api, endpoint, t, notice) {
   let panel, state, timer;
   const modes = [

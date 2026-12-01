@@ -19,7 +19,7 @@ if [ -z "${AF_DOWNLOADER_DIR:-}" ]; then
   export AF_NO_DOWNLOADER="${AF_NO_DOWNLOADER:-1}"
 fi
 cd "$ROOT"
-HOME="$H" AF_DATA="${S%/*}" AF_CACHE="$H/.cache/audioforge-player" \
+HOME="$H" AF_NO_SYSTEM_SERVICES=1 AF_DATA="${S%/*}" AF_CACHE="$H/.cache/audioforge-player" \
 AF_MPV_ARGS="--ao=null" AF_REMOTE_PORT=$((PORT+1)) \
 AF_DOWNLOADER_DIR="${AF_DOWNLOADER_DIR:-$ROOT/missing-downloader}" AF_DOWNLOADER_AUTOSTART=0 \
 AF_URL="${AF_URL:-http://127.0.0.1:$((PORT+2))}" AF_REMOTE_HOST=127.0.0.1 \

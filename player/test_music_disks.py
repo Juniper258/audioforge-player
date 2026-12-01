@@ -27,7 +27,7 @@ def test_linux_fstab_mount_moves_and_returns(tmp_path, monkeypatch):
     monkeypatch.setattr(disks, "device_number", lambda path: device[str(path)])
 
     def mount_line(point, major_minor):
-        return f"42 1 {major_minor} / {str(point).replace(' ', chr(92) + '040')} rw - exfat /dev/sda1 rw\n"
+        return f"42 1 {major_minor} / {str(point).replace(' ', chr(92) + '040')} rw - exfat audioforge-fixture rw\n"
 
     mountinfo.write_text(mount_line(original, "8:1"))
     monitor = disks.MusicDisks()

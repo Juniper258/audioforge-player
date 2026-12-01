@@ -140,6 +140,24 @@ The desktop API accepts loopback hosts. The phone server accepts LAN and Tailsca
 
 If a music disk disconnects, the desktop and mobile players show its name and the library keeps its tracks. When the disk returns at a different mount point, AudioForge reads it there while keeping the original paths in settings, playlists, and the library. Playback pauses when a disk read fails.
 
+## Playback controls
+
+Use the speed selector in the desktop playback bar or on the phone’s Now Playing
+screen. The reset button returns to 1.00×. The phone saves its speed in its browser.
+
+In **Settings → Playback**, choose the output device, enable dynamic
+normalization or mono, adjust stereo balance, or turn on the waveform seek bar.
+The waveform uses FFmpeg to calculate and cache peaks when a track first needs
+them. Bit-perfect playback bypasses the effects and plays at 1.00×.
+
+In **Settings → Playback**, set how soon Auto-DJ should add similar songs and how
+many to add. The recommendations use the library’s existing audio analysis.
+Open **Settings → Shortcuts** to rebind window controls or restore their defaults.
+
+The Linux GTK window integrates with desktop media controls via MPRIS. On
+Windows, use the player’s controls. Open the bell in the desktop or phone
+header to read the release notes bundled with the installed version.
+
 ## Updates
 
 **Settings → Updates** on the PC and phone lets you see release notes, prepare an update, enable automatic preparation, or disable update checks. The player checks the latest stable release of `Juniper258/audioforge-player` on GitHub at startup, with at most one request per 24 hours. A failed request, a private repository, or a repository without releases is ignored without any message. GitHub receives the request. AudioForge sends no telemetry or identifiers to the author.

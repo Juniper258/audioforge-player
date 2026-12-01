@@ -1,3 +1,5 @@
+from collections import OrderedDict
+
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -187,3 +189,13 @@ def test_remote_rejects_public_names_and_other_ports(monkeypatch, host):
     monkeypatch.setattr(player_state, "settings", lambda: {"remote_token": "example"})
     client = TestClient(server.remote_app, base_url="http://127.0.0.1:47662")
     assert client.get("/listen", headers={"host": host}, params={"k": "example"}).status_code == 403
+
+
+def test_authenticated_cover_requests_allow_fast_scrolling(monkeypatch):
+    monkeypatch.setattr(player_state, "settings", lambda: {"remote_token": "example"})
+    monkeypatch.setattr(remote_security, "_remote_limits", OrderedDict())
+    client = TestClient(server.remote_app, base_url="http://127.0.0.1:47662")
+    client.cookies.set("afk", remote_security._remote_cookie("example"))
+    for index in range(300):
+        response = client.get(f"/cover/missing-{index}")
+        assert response.status_code == 404

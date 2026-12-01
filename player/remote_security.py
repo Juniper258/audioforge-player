@@ -129,8 +129,6 @@ def _remote_ok(request: Request):
     path = request.url.path
     if path == "/api/l/stream2":
         _remote_limit(request, "stream", 30)
-    elif path.startswith("/cover/") or path.startswith("/api/l/cover/"):
-        _remote_limit(request, "cover", 240)
     elif (path == "/api/l/tracks" and request.query_params.get("type") == "search"
           or path in {"/api/l/browse", "/api/l/dl/find"}):
         _remote_limit(request, "search", 60)

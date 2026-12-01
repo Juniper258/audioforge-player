@@ -13,13 +13,17 @@ _lock = threading.Lock()
 
 
 def _standard_dir(override, xdg, linux_default, windows, windows_default):
-    if os.environ.get(override):
+    if override and os.environ.get(override):
         return Path(os.environ[override])
     name, default = (windows, windows_default) if os.name == "nt" else (xdg, linux_default)
     base = Path(os.environ.get(name) or "")
     if not base.is_absolute():
         base = Path.home() / default
     return base / "audioforge-player"
+
+
+def default_data_dir() -> Path:
+    return _standard_dir(None, "XDG_DATA_HOME", ".local/share", "APPDATA", "AppData/Roaming")
 
 
 def data_dir() -> Path:
@@ -103,7 +107,10 @@ def _write(p: Path, obj: dict) -> None:
 
 def read_settings(d: Path, defaults: dict) -> dict:
     with _lock if os.name == "nt" else nullcontext():
-        return defaults | _read(d / "settings.json") | _read(d / "secrets.json")
+        saved = _read(d / "settings.json") | _read(d / "secrets.json")
+        if "autodj_on" in defaults and "autocontinue" in saved:
+            saved.setdefault("autodj_on", saved.pop("autocontinue"))
+        return defaults | saved
 
 
 def write_settings(d: Path, s: dict) -> None:

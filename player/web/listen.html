@@ -2430,15 +2430,18 @@ html.theme-app #prof .pbio { overflow-wrap: anywhere; }
 </style>
 <style>html,body{touch-action:pan-x pan-y}.pedit input{display:none}svg.li{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}svg.li.luf{fill:currentColor}.sbar svg,.search svg{width:20px;height:20px}</style>
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
+<link rel="stylesheet" href="/changelog.css">
+<script src="/changelog.js"></script>
 </head>
 <body>
+<div id="installedUpdateNotice" class="strip" hidden></div>
 <div id="updateNotice" class="strip" hidden></div>
 <div id="musicDiskNotice" role="status" hidden></div>
 <div id="healthNotice" class="strip" role="status" hidden data-i18n>The PC is missing a required dependency. Check its player settings.</div>
 <div id="expired" class="strip" hidden data-i18n>Link expired: scan the QR again in the player's Settings</div>
 
 <section class="view" id="home" hidden>
-  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b></button><div class="hchips" id="homeChips"><button class="on" data-hchip="all" data-i18n>All</button><button data-hchip="playlists" data-i18n>Playlists</button><button data-hchip="albums" data-i18n>Albums</button><button data-hchip="artists" data-i18n>Artists</button></div></div>
+  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b></button><button type="button" class="icon changelog-button" id="changelogBell" title="What's new" aria-label="What's new"><svg class="li" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="changelog-dot" hidden></span></button><div class="hchips" id="homeChips"><button class="on" data-hchip="all" data-i18n>All</button><button data-hchip="playlists" data-i18n>Playlists</button><button data-hchip="albums" data-i18n>Albums</button><button data-hchip="artists" data-i18n>Artists</button></div></div>
   <h1 class="greet" id="greet"></h1>
   <div id="homeBody"><div class="muted" data-i18n>Loading…</div></div>
 </section>
@@ -2598,6 +2601,7 @@ html.theme-app #prof .pbio { overflow-wrap: anywhere; }
   <div class="nowbar">
     <button class="icon" id="devBtn" aria-label="Listen on"><svg class="li" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button>
     <button class="qchip" id="qualBtn"><small id="qualNote"></small></button>
+    <select class="qchip" id="phoneSpeed" aria-label="Playback speed"></select><button class="icon" id="phoneSpeedReset" aria-label="Reset speed">↺</button>
     <span style="flex:1"></span>
     <button class="icon" id="lyrBtn" aria-label="Lyrics"><svg class="li" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
     <button class="icon" id="queBtn" aria-label="Queue"><svg class="li" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M10 12H3"/><path d="M10 19H3"/><path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z"/></svg></button>
@@ -2644,6 +2648,37 @@ applyI18n();
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
   var au = $("#au");
+  var phoneSpeed = $("#phoneSpeed");
+  phoneSpeed.innerHTML = Array.from({ length: 31 }, function (_, i) {
+    var rate = (i + 10) / 20;
+    return '<option value="' + rate + '">' + rate.toFixed(2) + "×</option>";
+  }).join("");
+  var phoneRate = 1;
+  try {
+    var savedSpeed = +localStorage.getItem("af_phone_speed");
+    if (savedSpeed >= 0.5 && savedSpeed <= 2 && Math.abs(savedSpeed * 20 - Math.round(savedSpeed * 20)) < 1e-8) phoneRate = savedSpeed;
+  } catch (e) {}
+  function applyPhoneRate(value) {
+    au.preservesPitch = true;
+    try { au.defaultPlaybackRate = au.playbackRate = value; }
+    catch (e) { value = 1; au.defaultPlaybackRate = au.playbackRate = value; }
+    phoneRate = value;
+    phoneSpeed.value = value;
+  }
+  function setPhoneSpeed(value) {
+    var wasStreaming = STREAM, track = cur();
+    var at = track ? songT() : 0, playing = track && !isPaused();
+    applyPhoneRate(value);
+    STREAM = IOS && phoneRate === 1;
+    if (track && wasStreaming !== STREAM) {
+      s2invalidate();
+      load(playing, at);
+    }
+    try { localStorage.setItem("af_phone_speed", phoneRate); } catch (e) {}
+  }
+  applyPhoneRate(phoneRate);
+  phoneSpeed.onchange = function () { setPhoneSpeed(+phoneSpeed.value); };
+  $("#phoneSpeedReset").onclick = function () { setPhoneSpeed(1); };
   var DESKQ = matchMedia("(min-width: 900px)"), DESK = DESKQ.matches && !matchMedia("(pointer: coarse)").matches;
   document.documentElement.classList.toggle("desk", DESK);
   var songRgb = null;
@@ -2671,6 +2706,7 @@ applyI18n();
       return r.json();
     });
   }
+  var showInstalledUpdate = AudioForgeInstalledUpdate($("#installedUpdateNotice"), t);
   var updateControls = AudioForgeUpdates(api, "api/l/updates", t, $("#updateNotice"));
   watchMusicDisks("api/l/disks/events");
   var musicVideo = MusicVideo.create({
@@ -2784,9 +2820,10 @@ applyI18n();
   };
 
   var EQ = '<span class="eq"><i></i><i></i><i></i></span>';
-  function rowSong(tk, i, on, inAlbum) {
+  function rowSong(tk, i, on, inAlbum, observeCover) {
+    var source = observeCover ? "data-cover" : 'loading="lazy" src';
     return '<button class="row fade' + (on ? " on" : "") + '" style="--i:' + Math.min(i, 14) + '" data-i="' + i + '">' +
-      (inAlbum ? '<span class="num">' + esc(tk.track || i + 1) + "</span>" : '<img class="art" loading="lazy" src="' + cov(tk.cover) + '" alt="">') + '<span class="tx"><div class="a">' +
+      (inAlbum ? '<span class="num">' + esc(tk.track || i + 1) + "</span>" : '<img class="art" ' + source + '="' + cov(tk.cover) + '" alt="">') + '<span class="tx"><div class="a">' +
       (on ? EQ : "") + esc(tk.title) + '</div><div class="b">' + esc(tk.artist) + (tk.lyrics ? " · " + t("Lyrics") : "") + '</div></span><span class="d">' + fmt(tk.duration) + "</span></button>";
   }
   function rowCtx(img, a, b, attrs) {
@@ -2941,6 +2978,7 @@ applyI18n();
     listCtx.album = am ? { name: decodeURIComponent(am[1]), artist: decodeURIComponent(am[2]) } : null;
     $("#listFav").hidden = true; $("#listShare").hidden = !(listCtx.album || listCtx.pid);
     if (listCtx.album) api("api/l/favalbum?name=" + am[1] + "&artist=" + am[2]).then(function (r) { heartBtn($("#listFav"), r.fav); $("#listFav").hidden = false; }).catch(function () {});
+    stopListObservers();
     listName = name; $("#listName").textContent = name; $("#listInfo").textContent = ""; $("#listBody").innerHTML = '<div class="muted">' + esc(t("Loading…")) + "</div>";
     $("#listHero").hidden = true; $("#listCover").removeAttribute("src"); listData = []; listVis = [];
     show("list");
@@ -2977,21 +3015,47 @@ applyI18n();
       pageColor(pcover);
     } else pageColor(null);
     $("#listFilter").value = ""; $("#listFind").hidden = rows.length < 8;
-    if (!rows.length) { if (listObs) listObs.disconnect(); $("#listBody").innerHTML = '<div class="muted">' + esc(t("No songs")) + "</div>"; return; }
     paintRows(rows.map(function (_, i) { return i; }));
+  }
+  function observeListCovers() {
+    var attempts = new WeakMap();
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var img = entry.target;
+        if (!attempts.has(img)) {
+          attempts.set(img, "loading");
+          img.onload = function () { observer.unobserve(img); };
+          img.onerror = function () { attempts.set(img, "failed"); };
+          img.src = img.dataset.cover;
+        } else if (attempts.get(img) === "failed") {
+          attempts.set(img, "retried");
+          observer.unobserve(img);
+          img.onload = img.onerror = null;
+          img.src = img.dataset.cover + "&retry=1";
+        }
+      });
+    });
+    return observer;
   }
   function paintRows(idx) {
     var rows = listData, inAlbum = !!listCtx.album;
     listVis = idx.map(function (i) { return rows[i]; });
-    if (listObs) listObs.disconnect();
-    $("#listBody").innerHTML = idx.length ? "" : '<div class="muted">' + esc(t("No songs")) + "</div>";
-    var shown = 0, gen = ++listGen;
+    stopListObservers();
+    coverObs = observeListCovers();
+    var body = $("#listBody");
+    body.innerHTML = idx.length ? "" : '<div class="muted">' + esc(t("No songs")) + "</div>";
+    var shown = 0, gen = listGen;
     var chunk = function () {
       if (gen !== listGen) return;
       var sent = $("#listBody").querySelector(".sentinel"); if (sent) sent.remove();
       var end = Math.min(idx.length, shown + 60), h = "";
-      for (var k = shown; k < end; k++) { var i = idx[k]; h += rowSong(rows[i], i, cur() && cur().id === rows[i].id, inAlbum); }
-      $("#listBody").insertAdjacentHTML("beforeend", h);
+      for (var k = shown; k < end; k++) { var i = idx[k]; h += rowSong(rows[i], i, cur() && cur().id === rows[i].id, inAlbum, true); }
+      body.insertAdjacentHTML("beforeend", h);
+      for (var j = shown; j < end; j++) {
+        var img = body.children[j].querySelector("img[data-cover]");
+        if (img && img.dataset.cover) coverObs.observe(img);
+      }
       shown = end;
       unfade($("#listBody"));
       if (shown < idx.length) {
@@ -3013,7 +3077,12 @@ applyI18n();
       $("#listInfo").textContent = w.length ? pl(idx.length, "{n} song", "{n} songs") + " · “" + v.trim() + "”" : pl(listData.length, "{n} song", "{n} songs") + " · " + durTxt(listData.reduce(function (a, r) { return a + (r.duration || 0); }, 0));
     }, 150);
   };
-  var listObs = null, listGen = 0;
+  var listObs = null, coverObs = null, listGen = 0;
+  function stopListObservers() {
+    ++listGen;
+    if (listObs) listObs.disconnect();
+    if (coverObs) coverObs.disconnect();
+  }
   function unfade(box) {
     var r = box.querySelectorAll(".row.fade");
     for (var k = 14; k < r.length; k++) r[k].classList.remove("fade");
@@ -3192,7 +3261,7 @@ applyI18n();
   var SIL = "api/l/silence.wav?v=30";
   S.soft = null;
   var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  var STREAM = IOS;
+  var STREAM = IOS && phoneRate === 1;
   var K = new URLSearchParams(location.search).get("k");
   var s2 = { base: 0, sig: "", polled: 0, more: 0, lastRaw: 0, tl: [], segment: "", timer: 0, request: null, edit: null, revision: 0, ack: -1, posting: Promise.resolve(), token: 0 };
   var nativeT = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime");
@@ -3201,7 +3270,7 @@ applyI18n();
   function s2raw() { return nativeT.get.call(au); }
   function s2ids() { return S.order.map(function (i) { return S.queue[i].id; }); }
   function s2sig() { return s2ids().join(",") + "|" + (S.repeat ? 1 : 0); }
-  if (STREAM) {
+  if (IOS) {
     Object.defineProperty(au, "currentTime", { configurable: true,
       get: function () { return s2on() ? Math.max(0, s2raw() - s2.base) : s2raw(); },
       set: function (v) {
@@ -3336,7 +3405,7 @@ applyI18n();
     }).catch(function () {});
   }
   function s2ended() { retryAudio("ended"); }
-  if (STREAM) {
+  if (IOS) {
     au.addEventListener("play", function () { if (s2on()) api("api/l/s2/cmd", { cmd: "play" }).catch(function () {}); });
     au.addEventListener("pause", function () {
       clearTimeout(s2.timer);
@@ -3351,7 +3420,7 @@ applyI18n();
     ["waiting", "stalled"].forEach(function (event) {
       au.addEventListener(event, function () { if (au.readyState < 3) clearTimeout(s2.timer); });
     });
-    setInterval(function () { if (!document.hidden && !au.paused) s2poll(); }, 2000);
+    setInterval(function () { if (s2on() && !document.hidden && !au.paused) s2poll(); }, 2000);
   }
   function userPause() { resetRecovery(); if (IOS && cur() && !au.paused && !S.soft) softPause(); else { S.want = false; au.pause(); } }
   function songT() { return S.soft ? S.soft.pos : au.currentTime; }
@@ -4123,6 +4192,7 @@ applyI18n();
     var src = au.src, version = recovery.version, sent = Date.now();
     cx.busy = true;
     api("api/l/where", body).then(function (r) {
+      showInstalledUpdate(r.installed_update);
       if (body.ids) cx.qsig = sig;
       if (r.needq) cx.qsig = "";
       if (r.stop && r.pc && !r.pc.paused && body.playing && !isPaused() && cur() === tk &&
@@ -5528,6 +5598,7 @@ applyI18n();
   applyLook();
   loadProfile();
   loadPcSet();
+  bindChangelog($("#changelogBell"), api, "api/l/changelog", "api/l/settings", t, toast);
   api("api/l/health").then(function (result) { $("#healthNotice").hidden = !result.critical; }).catch(function () {});
   qualLabel(); paintPP(); loadLib(); restore(); show("home", false);
   (function () {

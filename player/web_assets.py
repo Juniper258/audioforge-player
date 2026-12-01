@@ -16,7 +16,7 @@ router = APIRouter(dependency_overrides_provider=app)
 
 def _i18n_js() -> Response:
     lang = "es" if player_state.settings().get("lang") == "es" else "en"
-    body = f"window.LANG = {json.dumps(lang)};\n" + (player_state.HERE / "web/i18n.js").read_text()
+    body = f"window.LANG = {json.dumps(lang)};\n" + (player_state.HERE / "web" / "i18n.js").read_text(encoding="utf-8")
     return Response(body, media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
 
@@ -46,6 +46,19 @@ def _folder_settings_js():
 
 def _folder_settings_css():
     return _folder_settings_asset("folder-settings.css", "text/css")
+
+
+def _changelog_js():
+    return _folder_settings_asset("changelog.js", "text/javascript")
+
+
+def _changelog_css():
+    return _folder_settings_asset("changelog.css", "text/css")
+
+
+for asset_router in (router, mobile_router):
+    asset_router.get("/changelog.js")(_changelog_js)
+    asset_router.get("/changelog.css")(_changelog_css)
 
 
 VIDEO_PAGE_HEADERS = {"Content-Security-Policy": "frame-src https://www.youtube-nocookie.com"}

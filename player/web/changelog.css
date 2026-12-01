@@ -1,0 +1,6 @@
+.changelog-button { position: relative; flex-shrink: 0; }
+.changelog-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #e45f78; }
+.changelog-dialog { width: min(40rem, 92vw); max-height: 82vh; padding: 1.25rem; box-sizing: border-box; border: 1px solid var(--line, GrayText); border-radius: 12px; color: var(--text, CanvasText); background: var(--view, Canvas); }
+.changelog-dialog::backdrop { background: #0009; }
+.changelog-dialog h2 { display: inline-block; margin: 0 1rem 0 0; }
+.changelog-dialog li { margin: .35em 0; }
