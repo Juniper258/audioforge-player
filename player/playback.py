@@ -331,7 +331,13 @@ def state() -> dict:
     cur = library.track_by_path(path) if path else None
     pl = p.get("playlist") or []
     idx = next((i for i, item in enumerate(pl) if item.get("id") == entry), -1) if path else -1
+    next_idx = idx + 1
+    if next_idx == len(pl) and p.get("loop-playlist") in ("inf", True):
+        next_idx = 0
+    next_path = pl[next_idx].get("filename") if idx >= 0 and next_idx < len(pl) else None
+    next_track = player_state.q("SELECT cover FROM tracks WHERE path=?", (next_path,)) if next_path else []
     return {
+        "next_cover": next_track[0]["cover"] if next_track else None,
         "track": cur, "pos": pos, "duration": (p.get("duration") if path == p.get("path") else None) or (cur or {}).get("duration") or 0,
         "paused": bool(p.get("pause")) or bool(p.get("idle-active")), "volume": player_state.settings().get("sys_volume", 50) if player_state.settings().get("bitperfect") else p.get("volume", player_state.settings()["volume"]),
         "bitperfect": bool(player_state.settings().get("bitperfect")),

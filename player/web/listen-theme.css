@@ -243,8 +243,6 @@ html.theme-app :is(.setBtn, #drawer .avatar) b.ini {
   line-height: 1;
 }
 
-html.theme-app .top .setBtn svg { display: none; }
-
 html.theme-app h1#greet.greet {
   margin: calc(14px * var(--dens)) 0;
   font-size: calc(28px * var(--fs));
@@ -573,21 +571,9 @@ html.theme-app:not(.desk, [data-libview="list"])[data-libtab="albums"] #libSortR
   height: 18px;
 }
 
-html.theme-app #setDlg .sheet {
-  max-height: 86vh;
-  overflow-y: auto;
-}
+html.theme-app #set .ap { margin-block: 8px; }
 
-html.theme-app :is(#setDlg, #set) .ap { margin-block: 8px; }
-
-html.theme-app :is(#setDlg, #set) h3.ap-h {
-  margin: 18px 0 6px;
-  color: var(--muted);
-  font-size: calc(13px * var(--fs));
-  text-transform: uppercase;
-}
-
-html.theme-app :is(#setDlg, #set) .ap-row {
+html.theme-app #set .ap-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -596,14 +582,14 @@ html.theme-app :is(#setDlg, #set) .ap-row {
   padding-block: 3px;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-l {
+html.theme-app #set .ap-l {
   flex: 1 1 auto;
   min-width: 0;
   font-size: calc(15px * var(--fs));
   overflow-wrap: break-word;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-seg {
+html.theme-app #set .ap-seg {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -613,7 +599,7 @@ html.theme-app :is(#setDlg, #set) .ap-seg {
   background: var(--card);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-seg button {
+html.theme-app #set .ap-seg button {
   min-width: 0;
   padding: 7px 12px;
   border-radius: var(--pill);
@@ -622,18 +608,18 @@ html.theme-app :is(#setDlg, #set) .ap-seg button {
   font-weight: 600;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-seg button.on {
+html.theme-app #set .ap-seg button.on {
   background: var(--accent);
   color: var(--ppicon);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw {
+html.theme-app #set .ap-sw {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw .sw {
+html.theme-app #set .ap-sw .sw {
   position: relative;
   display: block;
   width: 28px;
@@ -644,16 +630,16 @@ html.theme-app :is(#setDlg, #set) .ap-sw .sw {
   background: var(--c);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw .sw.on {
+html.theme-app #set .ap-sw .sw.on {
   border-color: #fff;
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-sw .sw-pick {
+html.theme-app #set .ap-sw .sw-pick {
   background: conic-gradient(#ff526d, #ffcd50, #50dc82, #52a9ff, #b365ff, #ff526d);
 }
 
-html.theme-app :is(#setDlg, #set) .sw-pick input[type="color"] {
+html.theme-app #set .sw-pick input[type="color"] {
   margin: 0;
   position: absolute;
   inset: 0;
@@ -663,13 +649,13 @@ html.theme-app :is(#setDlg, #set) .sw-pick input[type="color"] {
   cursor: pointer;
 }
 
-html.theme-app :is(#setDlg, #set) :is(.ap-range, .ap-in) {
+html.theme-app #set :is(.ap-range, .ap-in) {
   width: 160px;
   max-width: 100%;
   accent-color: var(--accent);
 }
 
-html.theme-app :is(#setDlg, #set) .ap-in {
+html.theme-app #set .ap-in {
   padding: 8px 10px;
   border: 0;
   background: var(--card);
@@ -678,7 +664,7 @@ html.theme-app :is(#setDlg, #set) .ap-in {
   font-size: max(16px, calc(16px * var(--fs)));
 }
 
-html.theme-app :is(#setDlg, #set) .ap-reset {
+html.theme-app #set .ap-reset {
   width: 100%;
   margin: 18px 0 4px;
   padding: 12px;
@@ -1375,12 +1361,12 @@ html.theme-app #statsBody .row .d {
 }
 
 html.theme-app :is(.qt, .cc, .row:not(.dragging, .shift), #bnav button, #homeChips button, #libTabs button,
-  :is(#setDlg, #set) .ap :is(button, .sw, .ap-range, .ap-in)) {
+  #set .ap :is(button, .sw, .ap-range, .ap-in)) {
   transition: scale var(--press-time) ease;
 }
 
 html.theme-app :is(.qt, .cc, .row:not(.dragging, .shift), #bnav button, #homeChips button, #libTabs button,
-  :is(#setDlg, #set) .ap :is(button, .sw, .ap-range, .ap-in)):active {
+  #set .ap :is(button, .sw, .ap-range, .ap-in)):active {
   scale: var(--press-scale);
   transform: none;
   filter: var(--press-filter, none);
@@ -1418,13 +1404,11 @@ html.theme-app :is(#srchIn, #setFind, #set .spage :is(.tgl, .pick, .set-pill, .a
 html.theme-app :is(.qt, .cc, .row, #homeChips button, #libTabs button, #bnav button, #mini, .setBtn, .hall,
   .hmore, .mi, .cat, #set :is(.circ, .scat, .set-act, .ap-chip, .ap-go, .ap-in),
   #drawer :is(.dprof, .dnav button), #createDlg .copt, #libSortRow :is(button, select),
-  :is(#setDlg, #set) .ap :is(button, .ap-range, .ap-in), :is(#stats, #recent) [data-back]):focus-visible,
-html.theme-app :is(#setDlg, #set) .sw-pick:has(input:focus-visible) {
+  #set .ap :is(button, .ap-range, .ap-in), :is(#stats, #recent) [data-back]):focus-visible,
+html.theme-app #set .sw-pick:has(input:focus-visible) {
   outline: 2px solid #fff;
   outline-offset: -2px;
 }
-
-html.theme-app body.playing .eq i { animation: none; }
 
 @keyframes spIn {
   from { opacity: 0; transform: translateY(10px); }

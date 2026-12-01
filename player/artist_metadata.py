@@ -193,9 +193,19 @@ def fill_artist_photos():
                 if r["spotify"]:
                     sids[n].append(r["spotify"])
         have = {r["name"]: r for r in player_state.q("SELECT name, key, src, ts FROM artistimg")}
-        pending = [(n, l) for n, l in sids.items()
-                if not (have.get(n) and ((player_state.COVERS / f'{have[n]["key"]}.jpg').is_file()
-                                     or have[n]["src"] == "rechazada" or time.time() - have[n]["ts"] < 30 * 86400))]
+        pending = []
+        for name, ids in sids.items():
+            row = have.get(name)
+            if row:
+                if row["src"] == "rechazada":
+                    continue
+                key = row["key"]
+                if key:
+                    if (player_state.COVERS / f"{key}.jpg").is_file():
+                        continue
+                elif time.time() - row["ts"] < 30 * 86400:
+                    continue
+            pending.append((name, ids))
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(4) as ex:
             list(ex.map(lambda nl: _one_photo(nl[0], nl[1], titles.get(nl[0], ())), pending))

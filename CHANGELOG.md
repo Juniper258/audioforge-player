@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Update the lyrics cover immediately when the track changes on desktop and mobile.
+- Fix the song information button doing nothing while the lyrics are open on desktop: it now leaves the lyrics and shows the song information.
+- Fix missing artist photos (broken images in the daily mixes) and slow cover loading: the cover cache cleanup no longer deletes covers that are still in use, and missing artist photos are downloaded again.
+
 ## 1.0.2
 
 - Fix the library showing no tracks on Windows after a successful scan: folder lookups now match Windows paths regardless of separator, drive-letter case and trailing slash.

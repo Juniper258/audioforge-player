@@ -6,6 +6,7 @@
 <script src="folder-settings.js"></script>
 <link rel="stylesheet" href="folder-settings.css">
 <script src="music-video.js"></script>
+<script src="lyrics-cover.js"></script>
 <link rel="stylesheet" href="music-video.css">
 <script src="searchcmd.js"></script>
 <meta charset="utf-8">
@@ -392,8 +393,6 @@ html.look-anim .rpanel { animation: lkIn .2s ease-out backwards; }
 html.look-anim .lyfs.q .lyqp { animation: lkSide .26s cubic-bezier(.2,.8,.2,1) backwards; }
 html.look-anim .lyfs.qout .lyqp { animation: lkSideOut .18s ease-in forwards; }
 html.look-anim .lyqp.qin .si[style*="--d"] { animation: lkSide .3s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--d, 0) * 22ms + 60ms); }
-html.look-anim .lyfs .lycov.lkin img, html.look-anim .lyfs .lycov.lkin .ph { animation: lkCover .45s cubic-bezier(.2,.8,.2,1) backwards; }
-html.look-anim .lyfs .lycov.lkin .t, html.look-anim .lyfs .lycov.lkin .a { animation: lkIn .4s cubic-bezier(.2,.8,.2,1) .08s backwards; }
 html.look-anim .lyfs .lyl.lkin { animation: lkIn .4s cubic-bezier(.2,.8,.2,1) .05s backwards; }
 html.look-anim .lyfs.out { display: block; animation: lkFadeOut .16s ease-in forwards; pointer-events: none; }
 html.look-anim .lyl p { transition: color .3s ease; }
@@ -767,7 +766,7 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
     </div>
   </footer>
 </div>
-<div class="lyfs" id="lyfs"><canvas class="lybd" id="lybd" width="16" height="16"></canvas><div class="lyin"><div class="lyh"><b data-i18n>Lyrics</b><span id="lyfsbtns"></span><button class="lypill" id="lyfollow" style="display:none" data-i18n>Follow</button><button class="ibtn" id="lyqbtn" title="Show the queue (Q)"><svg class="lu" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M11 19H3"/><path d="M21 16V5"/><circle cx="18" cy="16" r="3"/></svg></button><button class="ibtn" id="lyedit" title="Edit lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="ibtn" id="lyfull" title="Full screen (F11)"><svg class="lu" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button><button class="ibtn" id="lyshrink" title="Close the lyrics (Esc)"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8"/><path d="M9 19.8V15m0 0H4.2M9 15l-6 6"/><path d="M15 4.2V9m0 0h4.8M15 9l6-6"/><path d="M9 4.2V9m0 0H4.2M9 9 3 3"/></svg></button></div><div class="lyhd" id="lyhd"></div><div class="lyb" id="lyb"><div class="lycov" id="lycov"></div><div class="lyl" id="lyfsl"></div><div class="lyqp" id="lyqp"></div></div></div></div>
+<div class="lyfs" id="lyfs"><canvas class="lybd" id="lybd" width="16" height="16"></canvas><div class="lyin"><div class="lyh"><b data-i18n>Lyrics</b><span id="lyfsbtns"></span><button class="lypill" id="lyfollow" style="display:none" data-i18n>Follow</button><button class="ibtn" id="lyqbtn" title="Show the queue (Q)"><svg class="lu" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M11 19H3"/><path d="M21 16V5"/><circle cx="18" cy="16" r="3"/></svg></button><button class="ibtn" id="lyedit" title="Edit lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="ibtn" id="lyfull" title="Full screen (F11)"><svg class="lu" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button><button class="ibtn" id="lyshrink" title="Close the lyrics (Esc)"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8"/><path d="M9 19.8V15m0 0H4.2M9 15l-6 6"/><path d="M15 4.2V9m0 0h4.8M15 9l6-6"/><path d="M9 4.2V9m0 0H4.2M9 9 3 3"/></svg></button></div><div class="lyhd" id="lyhd"></div><div class="lyb" id="lyb"><div class="lycov" id="lycov"><div id="lycovArt"></div><div class="t"></div><div class="a"></div></div><div class="lyl" id="lyfsl"></div><div class="lyqp" id="lyqp"></div></div></div></div>
 <div class="toast" id="toast"></div>
 <div class="connbar" id="connbar" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zm0 2v14h8V4zm4 15a1 1 0 100 2 1 1 0 000-2z"/></svg><div class="tx"><b id="connwho"></b><div class="s" id="conntx"></div></div><button id="conngo" data-i18n>Pass to the PC</button></div>
 
@@ -1996,11 +1995,21 @@ function lyBackdropPaint() {
 }
 let _bdResize = 0;
 addEventListener("resize", () => { if (!lyr.fs) return; clearTimeout(_bdResize); _bdResize = setTimeout(lyBackdropPaint, 150); });
+const lyCover = lyricsCover((key, size) => "/cover/" + encodeURIComponent(key) + "?s=" + size, 2);
+function lyTrackHeader(t) {
+  setHTML("#lycovArt", t && t.cover ? '<img alt="">' : '<div class="ph">' + IC.note + '</div>');
+  if (t && t.cover) lyCover.show($("#lycovArt img"), t.cover);
+  setText("#lycov .t", t ? t.title : _t("Nothing playing"));
+  setHTML("#lycov .a", t ? artistLinks(t.artist) : esc(_t("Play a song to see its lyrics.")));
+  setHTML("#lyhd", t ? `${img(t.cover, "", false, IC.note, false)}<div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>` : "");
+  lyBackdrop(t && t.cover);
+}
 let _lyTok = 0;
 const lyLinesHtml = () => `<div class="sp1"></div>${lyr.lines.map((l, i) => `<p data-l="${i}">${esc(l.text) || "♪"}</p>`).join("")}<div class="sp2"></div>`;
 async function lyRender() {
   lySync(); if (!lyr.active) return;
   const t = S.track, tok = ++_lyTok;
+  if (lyr.fs) lyTrackHeader(t);
   if (t) await lyLoad(t);
   if (tok !== _lyTok) return;
   lySync(); if (!lyr.active) return;
@@ -2014,16 +2023,17 @@ async function lyRender() {
   });
   lyr.cur = -1; lyr.follow = true;
   if (lyr.fs) {
-    lyBackdrop(t && t.cover);
-    const cover = t && t.cover ? `<img src="/cover/${encodeURIComponent(t.cover)}?s=4" alt="" decoding="async">` : `<div class="ph">${IC.note}</div>`;
     $("#lyb").classList.toggle("nowords", !words);
     $("#lyfsbtns").innerHTML = (t && lyr.jp ? `<button class="lypill${lyRomaji ? " on" : ""}" data-romaji title="${_t("Show the lyrics in rōmaji")}">あ → A</button>` : "") + (words ? lyTransCtl() : "");
-    $("#lycov").innerHTML = !t ? `${cover}<div class="t">${_t("Nothing playing")}</div><div class="a">${_t("Play a song to see its lyrics.")}</div>`
-      : words ? `${cover}<div class="t" data-lygo title="${_t("Go to album")}">${esc(t.title)}</div><div class="a">${artistLinks(t.artist)}</div>`
-      : `${cover}<div class="t">${esc(t.title)} · ${esc(t.artist)}</div><div class="a lyj">${esc(lyr.joke)}</div>`;
-    $("#lyhd").innerHTML = t ? `${img(t.cover)}<div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>` : "";
+    const title = $("#lycov .t");
+    title.toggleAttribute("data-lygo", words);
+    setAttr("#lycov .t", "title", words ? _t("Go to album") : "");
+    if (t && !words) {
+      setText("#lycov .t", t.title + " · " + t.artist);
+      setHTML("#lycov .a", `<span class="lyj">${esc(lyr.joke)}</span>`);
+    }
     const box = $("#lyfsl"); box.className = "lyl" + (lyr.synced ? "" : " plain"); box.innerHTML = lines; box.scrollTop = 0;
-    lkReplay(box); lkReplay($("#lycov"));
+    lkReplay(box);
   } else {
     const box = $("#rbody");
     box.innerHTML = !t ? `<div class="empty" style="color:#fff">${_t("Nothing playing.")}</div>`
@@ -2509,7 +2519,7 @@ async function poll(force) {
   if (t && lyr.active && lyTrans && !S.paused && S.repeat !== "one" && left < 20) lyPrefetch(t.id);
   if (changed || force) {
     lastTrackId = t && t.id; lastQueueSig = "";
-    $("#now").innerHTML = t ? `${img(t.cover)}<div style="min-width:0"><div class="t" id="nt">${esc(t.title)}</div><div class="a">${artistLinks(t.artist)}</div></div><button class="hrt ${S.favorite ? "on" : ""}" data-fav="${t.id}" style="opacity:1;margin-left:8px">${S.favorite ? IC.heart : IC.heartO}</button><button class="ghost" id="nowmore" title="${_t("More options")}" style="padding:0 6px">${IC.more}</button>` : `<div class="muted">${_t("Nothing playing")}</div>`;
+    $("#now").innerHTML = t ? `${img(t.cover, "", false, IC.note, false)}<div style="min-width:0"><div class="t" id="nt">${esc(t.title)}</div><div class="a">${artistLinks(t.artist)}</div></div><button class="hrt ${S.favorite ? "on" : ""}" data-fav="${t.id}" style="opacity:1;margin-left:8px">${S.favorite ? IC.heart : IC.heartO}</button><button class="ghost" id="nowmore" title="${_t("More options")}" style="padding:0 6px">${IC.more}</button>` : `<div class="muted">${_t("Nothing playing")}</div>`;
     if (t) $("#nowmore").onclick = e => { e.stopPropagation(); const b = e.target.getBoundingClientRect(); openSongMenu(t.id, b.left, b.top - 380, null); };
     if (t) { $("#nt").onclick = () => { const g = byId.get(t.id) || t; go("album", (g.album || "(no album)") + "\u0001" + (g.albumartist || g.artist)); }; $("#now img, #now .ph").onclick = () => lyFsOpen(); $("#now img, #now .ph").title = _t("Full-screen lyrics"); }
     document.title = t ? `${t.title} · ${t.artist}` : "AudioForge Player";
@@ -2518,6 +2528,7 @@ async function poll(force) {
     visAccent(t && t.cover);
     drawList();
   }
+  lyCover.preload(S.next_cover);
   if (S.error && S.error !== poll.err) { toast(S.error); loadFolders().then(() => { if (curMissing()) { diskIgnored = false; route(); } }).catch(() => {}); }
   poll.err = S.error;
   setHTML("#bplay", S.paused ? IC.play : IC.pause);
@@ -2618,7 +2629,13 @@ $("#bshuf").onclick = async () => {
   toast(_t(r.shuffle ? "Shuffle on for {kind}" : "Shuffle off for {kind}", { kind })); setTimeout(() => { lastQueueSig = ""; poll(); }, 250);
 };
 $("#bque").onclick = () => lyr.fs ? lyQueueSet(!lyQ) : toggleRight(undefined, "q");
-$("#bnpv").onclick = () => toggleRight(undefined, "np");
+$("#bnpv").onclick = () => {
+  if (lyr.fs) {
+    lyFsClose();
+    return toggleRight(true, "np");
+  }
+  toggleRight(undefined, "np");
+};
 $("#blyr").onclick = () => lyFsToggle();
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.matches("[data-translang]")) { if (e.key === "Escape") e.target.blur(); return; }

@@ -9,7 +9,6 @@ from pathlib import Path
 from PIL import Image
 
 import player_state
-import store
 
 
 def _cover_bytes(path: Path, f) -> bytes | None:
@@ -32,8 +31,6 @@ def _cover_bytes(path: Path, f) -> bytes | None:
 
 
 COVER_MAX = 1400
-COVER_CACHE_LIMIT = 512 * 1024 * 1024
-COVER_CACHE_AGE = 90 * 86400
 
 
 def custom_dir():
@@ -85,7 +82,6 @@ def covers_cleanup():
                     tmp = f.with_suffix(".tmp"); im.save(tmp, "JPEG", quality=90); os.replace(tmp, f); shrunk += 1
         except Exception:
             pass
-    store.trim_cache(player_state.COVERS, "*.jpg", limit=COVER_CACHE_LIMIT, max_age=COVER_CACHE_AGE)
     print(f"covers_cleanup: {gone} removed, {shrunk} shrunk", flush=True)
     return {"removed": gone, "shrunk": shrunk}
 

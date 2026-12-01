@@ -28,6 +28,10 @@ def _music_video_js() -> FileResponse:
     return FileResponse(player_state.HERE / "web/music-video.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
+def _lyrics_cover_js() -> FileResponse:
+    return FileResponse(player_state.HERE / "web/lyrics-cover.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 def _music_video_css() -> FileResponse:
     return FileResponse(player_state.HERE / "web/music-video.css", media_type="text/css", headers={"Cache-Control": "no-cache"})
 
@@ -57,6 +61,9 @@ router.get("/folder-settings.js")(_folder_settings_js)
 
 
 router.get("/folder-settings.css")(_folder_settings_css)
+
+
+router.get("/lyrics-cover.js")(_lyrics_cover_js)
 
 
 router.get("/music-video.js")(_music_video_js)
@@ -150,6 +157,9 @@ mobile_router.get("/folder-settings.js")(_folder_settings_js)
 
 
 mobile_router.get("/folder-settings.css")(_folder_settings_css)
+
+
+mobile_router.get("/lyrics-cover.js")(_lyrics_cover_js)
 
 
 mobile_router.get("/music-video.js")(_music_video_js)

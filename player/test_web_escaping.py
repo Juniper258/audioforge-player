@@ -11,7 +11,7 @@ def test_cover_keys_are_encoded_in_html_attributes():
     desktop = (WEB / "index.html").read_text()
     listen = (WEB / "listen.html").read_text()
     assert '/cover/${encodeURIComponent(key)}?s=' in desktop
-    assert '/cover/${encodeURIComponent(t.cover)}?s=4' in desktop
+    assert 'lyricsCover((key, size) => "/cover/" + encodeURIComponent(key) + "?s=" + size, 2)' in desktop
     assert '/cover/${encodeURIComponent(t.cover)}?s=3' in desktop
     assert '"cover/" + encodeURIComponent(k) + "?s="' in listen
 

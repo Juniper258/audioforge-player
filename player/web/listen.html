@@ -6,6 +6,7 @@
 <script src="folder-settings.js"></script>
 <link rel="stylesheet" href="folder-settings.css">
 <script src="music-video.js"></script>
+<script src="lyrics-cover.js"></script>
 <link rel="stylesheet" href="music-video.css">
 <script src="searchcmd.js"></script>
 <script>(function(){var l;try{l=localStorage.getItem("af_lang")}catch(e){}if(!l&&/^es/i.test(navigator.language))l="es";if(l==="es"||l==="en"){window.LANG=l;window.LOCALE=l}})()</script>
@@ -339,8 +340,8 @@ button:active, .pill:active, .chip:active, .rbtn:active, .icon:active{ transform
 .playing > .ic-pause, :not(.playing) > .ic-play{ animation:pop .25s ease-out; }
 #now .cover{ transition:transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease; }
 #now.paused .cover{ transform:scale(.86); box-shadow:0 4px 14px rgba(0,0,0,.35); }
-#nowCover, #miniCover, #lyrCover{ transition:opacity .35s ease; }
-#nowCover.loading, #miniCover.loading, #lyrCover.loading{ opacity:0; }
+#nowCover, #miniCover{ transition:opacity .35s ease; }
+#nowCover.loading, #miniCover.loading{ opacity:0; }
 .meta .title, .meta .artist{ transition:opacity .3s ease; }
 .prog-fill{ transition:width .25s linear; }
 .prog.drag .prog-fill{ transition:none; }
@@ -1986,7 +1987,7 @@ html.theme-app #now .cover {
   transition: var(--extra-transition, transform .45s var(--motion-ease), box-shadow .45s ease);
 }
 
-html.theme-app :is(#nowCover, #miniCover, #lyrCover, .meta .title, .meta .artist) {
+html.theme-app :is(#nowCover, #miniCover, .meta .title, .meta .artist) {
   transition: opacity var(--fade-time, .3s) ease;
 }
 
@@ -3305,18 +3306,12 @@ applyI18n();
     }
     if (post) setup();
     else if (autoplay) { S.pending = null; s2connect(S.pos, at); }
-    s2pre();
   }
   function s2track() {
     var tk = cur(); if (!tk) return;
     S.lyr = null; S.lyrFor = null; S.cur = -1; S.pick = null;
-    paintTrack(); paintTime(); save(); lyrAuto(tk); registerSession(); positionState(); npSend(true); s2pre();
+    paintTrack(); paintTime(); save(); lyrAuto(tk); registerSession(); positionState(); npSend(true);
     if (!$("#que").hidden) renderQueue();
-  }
-  var preImg = [];
-  function s2pre() {
-    var nx = S.queue[S.order[S.pos + 1]]; if (!nx || !nx.cover) return;
-    preImg = [4, 3, 1].map(function (z) { var im = new Image(); im.src = cov(nx.cover, z); return im; });
   }
   function s2state(raw) {
     return api("api/l/s2/state?t=" + raw.toFixed(3), null, null, AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined);
@@ -3596,6 +3591,7 @@ applyI18n();
     im.onerror = function () { if (key === accentKey) setAccent([143, 127, 240]); };
     im.src = cov(key, 3);
   }
+  var lyCover = lyricsCover(cov, 1);
   function paintTrack() {
     syncMusicVideo();
     var tk = cur(); if (!tk) return;
@@ -3603,7 +3599,7 @@ applyI18n();
     fadeImg("#nowCover", cov(tk.cover, 4)); fadeImg("#miniCover", cov(tk.cover)); $("#nowTitle").textContent = tk.title;
     $("#nowArtist").innerHTML = artistParts(tk.artist).map(function (a) { return a.sep ? esc(a.sep) : '<span class="ar" data-ar="' + esc(a.name) + '">' + esc(a.name) + "</span>"; }).join("");
  $("#miniTitle").textContent = tk.title; $("#miniArtist").textContent = tk.artist;
-    $("#ctxName").textContent = S.ctx; $("#lyrTitle").textContent = tk.title; $("#lyrArtist").textContent = tk.artist; $("#lyrCover").src = cov(tk.cover, 1);
+    $("#ctxName").textContent = S.ctx; $("#lyrTitle").textContent = tk.title; $("#lyrArtist").textContent = tk.artist; lyCover.show($("#lyrCover"), tk.cover);
     $("#tot").textContent = fmt(tk.duration);
     $("#mini").hidden = !$("#now").hidden;
     $("#lyrBtn").hidden = false;
@@ -4393,6 +4389,8 @@ applyI18n();
   function save() {
     lastSave = Date.now();
     if (!cur()) return;
+    var next = S.queue[S.order[S.pos + 1]] || (S.repeat && S.queue[S.order[0]]);
+    lyCover.preload(next ? next.cover : null);
     var at = S.soft ? S.soft.pos : S.pending != null ? S.pending : au.currentTime || 0;
     store.set("af_listen", { q: S.queue, o: S.order, p: S.pos, sh: S.shuffle, rp: S.repeat, c: S.ctx, ck: S.ctxKey || "", at: at });
     if (STREAM) {

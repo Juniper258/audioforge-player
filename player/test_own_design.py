@@ -1,7 +1,11 @@
 """No third-party branding or skins in the player; the equalizer ships its own presets."""
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
+
+import pytest
 
 import player_settings
 
@@ -43,3 +47,65 @@ def test_ui_presets_match_band_count():
     assert {r[0] for r in rows} >= {"Flat", "Warm", "Bright", "Vocal"}
     assert all(len(r[2].split(",")) == 10 for r in rows)
     assert rows[0][0] == "Flat"
+
+
+def test_listen_has_no_classic_design_toggle():
+    html = (HERE / "web/listen.html").read_text()
+    for marker in ("classic", "Previous design", "New design", "data-theme", "setDlg",
+                   'k: "design"', "setDesign", "af_design", "NEWUI"):
+        assert marker not in html
+
+
+def test_listen_starts_with_stale_classic_design_preference():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is required to execute the player startup script")
+    subprocess.run(
+        [node, "-e", r"""
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const vm = require("node:vm");
+const html = readFileSync(process.argv[1], "utf8");
+const noop = () => {};
+const element = () => ({
+  dataset: {}, style: { setProperty: noop }, paused: true,
+  classList: { add: noop, remove: noop, toggle: noop },
+  addEventListener: noop, setAttribute: noop, getAttribute: () => null,
+  canPlayType: () => "", querySelector: () => null, querySelectorAll: () => [],
+});
+const root = element();
+const classes = new Set(html.match(/<html[^>]* class="([^"]+)"/)[1].split(/\s+/));
+root.classList = {
+  add: name => classes.add(name), contains: name => classes.has(name),
+  toggle: (name, on) => on ? classes.add(name) : classes.delete(name),
+};
+const elements = new Map();
+const storage = new Map([["af_design", "classic"]]);
+const context = vm.createContext({
+  document: {
+    documentElement: root, body: element(), addEventListener: noop,
+    querySelectorAll: () => [],
+    querySelector(selector) {
+      if (!elements.has(selector)) elements.set(selector, element());
+      return elements.get(selector);
+    },
+  },
+  localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+  navigator: { language: "en", userAgent: "" }, location: { hostname: "localhost", search: "" },
+  HTMLMediaElement: function () {}, URLSearchParams, matchMedia: () => ({ matches: false }),
+  setInterval: noop, setTimeout: noop, clearTimeout: noop, addEventListener: noop, scrollTo: noop,
+  fetch: () => new Promise(noop),
+  applyI18n: noop, lyricsCover: noop, t: key => key, watchMusicDisks: noop, AudioForgeUpdates: noop,
+  MusicVideo: { create: () => ({ sync: noop }) },
+});
+context.window = context;
+for (const [, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  vm.runInContext(script, context);
+}
+assert(classes.has("theme-app"));
+assert.equal(root.dataset.v, "home");
+assert.equal(elements.get("#home").hidden, false);
+assert.equal(elements.get("#lib").hidden, true);
+""", str(HERE / "web/listen.html")],
+        check=True,
+    )
