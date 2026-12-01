@@ -460,7 +460,6 @@ html.desk #dbar{ align-items:center; padding:0 16px; z-index:7; }
 #dbar .dr .icon:hover{ color:#fff; }
 #dbar .dr .icon svg{ width:20px; height:20px; }
 #dbar .dr .icon.on{ color:var(--accent); }
-#vol.phone-volume{ display:block; margin:0 auto 14px; }
 #vol{ width:110px; accent-color:var(--accent); cursor:pointer; }
 html.desk #toast{ bottom:104px; }
 html.desk #pickbar{ bottom:104px; }
@@ -4965,11 +4964,6 @@ applyI18n();
         : v < .5 ? "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4z"
         : "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z");
       $("#vol").value = au.muted ? 0 : VP; $("#vol").title = Math.round((au.muted ? 0 : VP) * 100) + " %";
-  }
-  if (!DESK) {
-    const volume = $("#vol");
-    volume.classList.add("phone-volume");
-    $("#now .controls").after(volume);
   }
   var VP = store.get("af_volp"); if (VP == null) { var old = store.get("af_vol"); VP = old == null ? 0.6 : Math.cbrt(old); }
   function setVol(p) {
