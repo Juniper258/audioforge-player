@@ -92,33 +92,43 @@ def _artist_lookup(name, isrc):
             wd = next((u["url"]["resource"].rsplit("/", 1)[-1] for u in a.get("relations", []) if u.get("type") == "wikidata"), None)
             if wd:
                 ent = json.load(urllib.request.urlopen(urllib.request.Request(f"https://www.wikidata.org/wiki/Special:EntityData/{wd}.json", headers=_MB_HDR), timeout=15))["entities"][wd]
+                bios = {}
                 for lang in ("es", "en"):
                     sl = ent.get("sitelinks", {}).get(f"{lang}wiki")
                     if sl:
                         s = httpx.get(f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(sl['title'].replace(' ', '_'))}",
                                       headers=_MB_HDR, timeout=15, follow_redirects=True).json()
                         if s.get("extract"):
-                            d |= {"bio": s["extract"], "wiki": (s.get("content_urls") or {}).get("desktop", {}).get("page"),
-                                  "image": d.get("image") or (s.get("originalimage") or {}).get("source")}
-                            break
+                            bios[lang] = {"bio": s["extract"], "wiki": (s.get("content_urls") or {}).get("desktop", {}).get("page")}
+                            d["image"] = d.get("image") or (s.get("originalimage") or {}).get("source")
+                d["bios"] = bios
     except Exception:
         pass
     return d
 
 
+def _in_language(d, lang):
+    bios = d.get("bios") or {}
+    chosen = bios.get(lang) or next(iter(bios.values()), {})
+    return {k: v for k, v in d.items() if k not in ("bios", "bio", "wiki")} | chosen
+
+
 @router.get("/api/artistinfo")
-def artist_info(name: str, isrc: str = ""):
-    if not player_state.settings().get("online_artist_photos"):
+def artist_info(name: str, isrc: str = "", lang: str = ""):
+    settings = player_state.settings()
+    if not settings.get("online_artist_photos"):
         return {}
+    lang = lang if lang in ("es", "en") else settings.get("lang", "en")
     key = name if _ovr(name) else name.casefold()
     c = player_state.q("SELECT data, ts FROM artistinfo WHERE name=?", (key,))
     if c and time.time() - c[0]["ts"] < 30 * 86400:
-        return json.loads(c[0]["data"])
+        cached = json.loads(c[0]["data"])
+        if "bios" in cached or "bio" not in cached:
+            return _in_language(cached, lang)
     d = _artist_lookup(name, isrc)
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         player_state.db.execute("INSERT OR REPLACE INTO artistinfo VALUES(?,?,?)", (key, json.dumps(d), time.time()))
-        player_state.db.commit()
-    return d
+    return _in_language(d, lang)
 
 
 player_state.db.execute("CREATE TABLE IF NOT EXISTS artistimg(name TEXT PRIMARY KEY, key TEXT, src TEXT, ts REAL)")
@@ -221,9 +231,8 @@ def _one_photo(name, lst, titles=()):
             key = covers._save_cover(httpx.get(url, headers=_UA, timeout=20, follow_redirects=True).content)
         except Exception:
             key = ""
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         player_state.db.execute("INSERT OR REPLACE INTO artistimg VALUES(?,?,?,?)", (name, key, src if key else "", time.time()))
-        player_state.db.commit()
 
 
 @router.get("/api/artist-photos")

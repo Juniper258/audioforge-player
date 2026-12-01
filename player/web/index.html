@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="i18n.js"></script>
+<script src="escape.js"></script>
 <script src="updates.js"></script>
 <script src="folder-settings.js"></script>
 <link rel="stylesheet" href="folder-settings.css">
@@ -192,16 +193,20 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 .extra button:hover { color: var(--text); }
 .extra .on { color: var(--accent); }
 .vol { width: 110px; flex: none; }
+#installedUpdateNotice { position: fixed; z-index: 90; top: 12px; right: 12px; width: 360px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--shadow, #000a); font-size: 13px; font-weight: 600; line-height: 1.35; }
+#installedUpdateNotice[hidden] { display: none; }
+#installedUpdateNotice span { flex: 1 1 200px; }
+#installedUpdateNotice button { border: 0; border-radius: 999px; padding: 5px 12px; background: var(--menuh); color: var(--text); font: inherit; font-size: 12px; }
 #bspeed { white-space: nowrap; }
 #bspeed span { display: inline-block; vertical-align: top; line-height: 20px; margin-left: 4px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #bspeed span:empty { display: none; }
 #bspeed:disabled { opacity: .4; }
-.spdm { padding: 12px 14px 14px; min-width: 250px; }
-.spdm .spdv { font-size: 26px; font-weight: 800; text-align: center; margin: 2px 0 10px; font-variant-numeric: tabular-nums; }
+.spdm { padding: 10px 12px 12px; min-width: 210px; width: 210px; }
+.spdm .spdv { font-size: 20px; font-weight: 800; text-align: center; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
 .spdm input[type=range] { width: 100%; accent-color: var(--accent); }
-.spdm .spdr { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 2px 10px; }
-.spdm .spdp { display: flex; gap: 6px; }
-.spdm .spdp button { flex: 1; text-align: center; padding: 6px 0; border-radius: 999px; background: var(--menuh); font-size: 12px; font-weight: 600; }
+.spdm .spdr { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin: 0 2px 8px; }
+.spdm .spdp { display: flex; gap: 4px; }
+.spdm .spdp button { flex: 1; text-align: center; padding: 4px 0; border-radius: 999px; background: var(--menuh); font-size: 11px; font-weight: 600; }
 .spdm .spdp button.on { background: var(--accent); color: #fff; }
 
 .fab { flex: none; } .secbtn, .pacts select { white-space: nowrap; }
@@ -701,7 +706,7 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
 </head>
 <body>
 <div style="position:fixed;top:12px;right:12px;z-index:100;max-width:calc(100% - 24px)">
-  <div id="installedUpdateNotice" class="sgrp" style="background:var(--panel, Canvas);padding:10px" hidden></div>
+  <div id="installedUpdateNotice" hidden></div>
   <div id="updateNotice" class="sgrp" style="background:var(--panel, Canvas);padding:10px" hidden></div>
 </div>
 <div id="musicDiskNotice" role="status" hidden></div>
@@ -801,7 +806,6 @@ addEventListener("error", e => clog("ERROR " + e.message + " (line " + e.lineno 
 addEventListener("unhandledrejection", e => clog("PROMISE " + (e.reason && (e.reason.stack || e.reason))));
 { let last = performance.now(); setInterval(() => { const n = performance.now(); if (!document.hidden && n - last > 2000) clog("STALL " + Math.round(n - last) + " ms at " + location.hash); last = n; }, 500); }
 const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const api = async (p, body, method) => {
   const r = await fetch(p, body !== undefined ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
@@ -2290,7 +2294,7 @@ async function renderNP() {
   };
   if (main) {
     if (_ainfo.has(main)) fill(_ainfo.get(main));
-    else api("/api/artistinfo?name=" + encodeURIComponent(main) + (info.isrc ? "&isrc=" + encodeURIComponent(info.isrc) : ""))
+    else api("/api/artistinfo?lang=" + LANG + "&name=" + encodeURIComponent(main) + (info.isrc ? "&isrc=" + encodeURIComponent(info.isrc) : ""))
       .then(a => { _ainfo.set(main, a); fill(a); }).catch(() => {});
   }
 }

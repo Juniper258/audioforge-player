@@ -59,12 +59,11 @@ def blocked_purge(body: dict):
     rows = _blocked_rows()
     r = trash_tracks({"ids": [x["id"] for x in rows], "forever": bool(body.get("forever"))})
     gone = [x["path"] for x in rows if (p := disk_runtime._physical_path(x["path"])) and not os.path.exists(p)]
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         for k in range(0, len(gone), 900):
             part = gone[k:k + 900]; marks = ",".join("?" * len(part))
             player_state.db.execute(f"DELETE FROM playlist_items WHERE path IN ({marks})", part)
             player_state.db.execute(f"DELETE FROM favorites WHERE path IN ({marks})", part)
-        player_state.db.commit()
     return r
 
 
@@ -104,9 +103,8 @@ def data_export(body: dict = Body(default={})):
 
 
 def _restore_library(src):
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         src.backup(player_state.db)
-        player_state.db.commit()
 
 
 @router.post("/api/data/import")

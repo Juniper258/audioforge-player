@@ -72,9 +72,8 @@ class Discord:
         self.last = None
 
     def _cache(self, key, url):
-        with player_state._db_lock:
+        with player_state._db_lock, player_state.db:
             player_state.db.execute("INSERT OR REPLACE INTO artcache VALUES(?,?)", (key, url or ""))
-            player_state.db.commit()
         return url
 
     def _art(self, t):

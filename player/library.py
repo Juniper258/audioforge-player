@@ -2,6 +2,7 @@ import ntpath
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import subprocess
@@ -11,6 +12,7 @@ import traceback
 from pathlib import Path
 
 import mutagen
+from mutagen.mp3 import BitrateMode
 from PIL import Image
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -63,10 +65,13 @@ def _total(f, t) -> int:
 
 def _probe_duration(path: Path) -> float:
     try:
-        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-                             capture_output=True, text=True, timeout=30).stdout.strip()
-        return float(out) if out and out != "N/A" else 0.0
-    except (OSError, ValueError, subprocess.SubprocessError):
+        result = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0",
+                                 "-show_entries", "stream=index:format=duration", "-of", "json", str(path)],
+                                capture_output=True, check=True, timeout=30)
+        info = json.loads(result.stdout)
+        duration = float(info["format"]["duration"]) if info.get("streams") else 0.0
+        return duration if math.isfinite(duration) and duration > 0 else 0.0
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError):
         return 0.0
 
 
@@ -77,8 +82,12 @@ def _read(path: Path) -> dict | None:
         f = mutagen.File(path)
         e = mutagen.File(path, easy=True)
     except Exception:
-        return None
-    if f is None:
+        f = e = None
+    info = getattr(f, "info", None)
+    duration = getattr(info, "length", 0)
+    if not duration or (ext == ".mp3" and getattr(info, "bitrate_mode", None) == BitrateMode.UNKNOWN):
+        duration = _probe_duration(path) or duration
+    if f is None and not duration:
         return None
     t = e.tags if e else None
     artists = t.get("artist", []) if t else []
@@ -116,7 +125,7 @@ def _read(path: Path) -> dict | None:
         "track": _int(_first(t, "tracknumber")), "disc": _int(_first(t, "discnumber")) or 1,
         "tracktotal": _total(f, t),
         "year": str(_first(t, "date"))[:4], "genre": ", ".join(t.get("genre", [])) if t else "",
-        "duration": getattr(f.info, "length", 0) or _probe_duration(path), "isrc": _first(t, "isrc"),
+        "duration": duration, "isrc": _first(t, "isrc"),
         "spotify": sp.group(1) if sp else "", "cover": covers._save_cover(data) if data else "",
         "lyrics": int(bool(lyr) and not lyrics_files.no_lyrics(_first(t, "album"), path)), "fmt": ext[1:].upper(),
     }
@@ -170,7 +179,7 @@ def scan():
             if known.get(sp) != mt:
                 info = _read(p)
                 if info:
-                    with player_state._db_lock:
+                    with player_state._db_lock, player_state.db:
                         if not p.is_file():
                             continue
                         player_state.db.execute("""INSERT INTO tracks(path,mtime,title,artist,album,albumartist,track,disc,year,genre,duration,
@@ -178,9 +187,9 @@ def scan():
                             :year,:genre,:duration,:isrc,:spotify,:cover,:lyrics,:added,:fmt,:tracktotal)
                             ON CONFLICT(path) DO UPDATE SET mtime=:mtime,title=:title,artist=:artist,album=:album,
                             albumartist=:albumartist,track=:track,disc=:disc,year=:year,genre=:genre,duration=:duration,
-                            isrc=:isrc,spotify=:spotify,cover=:cover,lyrics=:lyrics,fmt=:fmt,tracktotal=:tracktotal,gain=NULL""",
+                            isrc=:isrc,spotify=:spotify,cover=:cover,lyrics=:lyrics,fmt=:fmt,tracktotal=:tracktotal,
+                            gain=CASE WHEN tracks.mtime IS NULL THEN tracks.gain END""",
                                    info | {"path": sp, "mtime": mt, "added": os.path.getctime(p)})
-                        player_state.db.commit()
             scan_state["done"] += 1
         gone = set(known) - seen
         if gone:
@@ -303,14 +312,13 @@ def favorite(tid: int):
     if not r:
         raise HTTPException(404)
     p = r[0]["path"]
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         if player_state.db.execute("SELECT 1 FROM favorites WHERE path=?", (p,)).fetchone():
             player_state.db.execute("DELETE FROM favorites WHERE path=?", (p,))
             fav = False
         else:
             player_state.db.execute("INSERT INTO favorites VALUES(?,?)", (p, time.time()))
             fav = True
-        player_state.db.commit()
     return {"fav": fav}
 
 

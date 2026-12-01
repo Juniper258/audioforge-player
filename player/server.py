@@ -83,6 +83,7 @@ for router in (
 app.router.add_event_handler("startup", lifecycle._startup)
 app.router.add_event_handler("startup", remote_host._remote_boot)
 app.router.add_event_handler("startup", updates._schedule)
+app.router.add_event_handler("startup", recommendations.warm_mixes)
 app.router.add_event_handler("shutdown", lifecycle._shutdown)
 remote_app.middleware("http")(remote_security.protect_remote_requests)
 

@@ -3,7 +3,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(cd "$HERE/.." && pwd)"
-OUT="${1:-$HOME/Escritorio/audioforge-releases}"
+OUT="${1:-$HOME/audioforge-releases}"
 KEY="${AF_SIGNING_KEY:-$HOME/.minisign/audioforge-player.key}"
 VERSION="$(tr -d '[:space:]' < "$SRC/VERSION")"
 

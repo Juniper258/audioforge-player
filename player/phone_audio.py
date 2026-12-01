@@ -1,5 +1,6 @@
 import asyncio
 import os
+import stat
 import subprocess
 import tempfile
 import threading
@@ -65,7 +66,8 @@ PHONE_MIME = {".flac": "audio/flac", ".mp3": "audio/mpeg", ".m4a": "audio/mp4",
 
 
 def _phone_path(tid: int, src: Path, kbps: int) -> Path:
-    return PHONE_CACHE / f"{tid}_{int(src.stat().st_mtime)}_{kbps}.m4a"
+    info, _ = _source_info(tid, src)
+    return PHONE_CACHE / f"{tid}_{info.st_mtime_ns}_{info.st_size}_{kbps}.m4a"
 
 
 def _phone_cached(path: Path) -> bool:
@@ -119,7 +121,7 @@ def _phone_copy(tid: int, src: Path, out: Path, kbps: int) -> Path:
             tmp = Path(f.name)
         subprocess.run(
             platform_compat.lower_priority(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src),
-             "-map", "0:a:0", "-c:a", "aac", "-b:a", f"{kbps}k", "-ar", "44100",
+             "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", f"{kbps}k", "-ac", "2", "-ar", "44100",
              "-movflags", "+faststart", str(tmp)], 5),
             capture_output=True, check=True, timeout=PHONE_ENCODE_TIMEOUT, **platform_compat.process_flags(True),
         )
@@ -133,7 +135,7 @@ def _phone_copy(tid: int, src: Path, out: Path, kbps: int) -> Path:
     except (OSError, subprocess.SubprocessError) as exc:
         detail = getattr(exc, "stderr", None)
         error = detail.decode(errors="replace")[-300:] if detail else exc
-        print(f"[phone] AAC encode failed for track {tid}: {error}", flush=True)
+        player_state._log(f"phone audio: AAC encode failed for track {tid}: {error}")
         return src
     finally:
         if tmp is not None:
@@ -224,13 +226,48 @@ def _audio_failed(tid):
     return False
 
 
+def _source_info(tid: int, src: Path, sniff=False) -> tuple[os.stat_result, bytes]:
+    try:
+        info = src.stat()
+        if not stat.S_ISREG(info.st_mode):
+            raise HTTPException(404)
+        header = b""
+        if sniff:
+            with src.open("rb") as stream:
+                header = stream.read(128)
+        return info, header
+    except OSError as exc:
+        if disk_runtime._is_disk_io_error(exc):
+            _record_audio_io_error(tid)
+            raise HTTPException(503, player_state.tr(disk_runtime.DISK_IO_NOTICE)) from exc
+        if isinstance(exc, FileNotFoundError):
+            library._track_file(tid)
+            raise HTTPException(404) from exc
+        raise
+
+
+
+def _audio_mime(header: bytes, suffix: str) -> str:
+    if header.startswith(b"fLaC"):
+        return "audio/flac"
+    if header.startswith(b"OggS"):
+        return "audio/ogg"
+    if header[:4] in (b"RIFF", b"RF64", b"RIFX") and header[8:12] == b"WAVE":
+        return "audio/wav"
+    if header[4:8] == b"ftyp":
+        return "audio/mp4"
+    if header.startswith(b"\x1a\x45\xdf\xa3") and b"\x42\x82\x84webm" in header:
+        return "audio/webm"
+    return PHONE_MIME.get(suffix, "application/octet-stream")
+
+
 @mobile_router.get("/api/l/audio-status/{tid}")
 def l_audio_status(request: Request, tid: int):
     remote_security._remote_ok(request)
     return {"paused": _audio_failed(tid)}
 
 
-@mobile_router.get("/api/l/audio/{tid}")
+@mobile_router.api_route("/api/l/audio/{tid}", methods=["GET", "HEAD"])
 async def l_audio(request: Request, tid: int, small: int = 0):
     remote_security._remote_ok(request)
     if small and small not in PHONE_KBPS:
@@ -245,14 +282,14 @@ async def l_audio(request: Request, tid: int, small: int = 0):
             small = 2
     if small:
         kbps = PHONE_KBPS[small]
-        out = _phone_path(tid, src, kbps)
+        out = await run_in_threadpool(_phone_path, tid, src, kbps)
         if not _phone_cached(out):
             out = await asyncio.shield(asyncio.wrap_future(_phone_job(tid, src, out, kbps)))
         if out != src:
             return _PhoneFileResponse(out, media_type="audio/mp4", headers=headers)
         headers["Cache-Control"] = "private, no-store"
-    return _MusicFileResponse(src, tid, media_type=PHONE_MIME.get(suffix, "application/octet-stream"),
-                              headers=headers)
+    info, header = await run_in_threadpool(_source_info, tid, src, sniff=True)
+    return _MusicFileResponse(src, tid, stat_result=info, media_type=_audio_mime(header, suffix), headers=headers)
 
 
 @mobile_router.post("/api/l/prepare/{tid}")

@@ -24,7 +24,6 @@ import player_state
 import playlists_api
 import recommendations
 import remote_pages
-import remote_security
 import scrobbling
 import updates
 from applications import remote_app
@@ -55,9 +54,8 @@ def _shares_load() -> dict:
 
 
 @mobile_router.post("/api/l/share")
-def l_share(request: Request, body: dict):
+def l_share(body: dict):
     """{kind: "song"|"playlist", id}: short link /s/<code> that opens it in this same phone player (our own server only)."""
-    remote_security._remote_ok(request)
     kind = body.get("kind")
     try:
         sid = int(body.get("id"))
@@ -81,7 +79,6 @@ def l_share(request: Request, body: dict):
 
 @mobile_router.get("/s/{code}")
 def r_share(request: Request, code: str):
-    remote_security._remote_ok(request)
     v = _shares_load().get(code)
     if not v:
         raise HTTPException(404)
@@ -93,8 +90,7 @@ def r_share(request: Request, code: str):
 
 
 @mobile_router.get("/api/state")
-def r_state(request: Request):
-    remote_security._remote_ok(request)
+def r_state():
     s = playback.state()
     t = s["track"]
     return {k: s[k] for k in ("pos", "duration", "paused", "volume", "sleep", "error")} | {
@@ -103,8 +99,7 @@ def r_state(request: Request):
 
 
 @mobile_router.get("/api/queue")
-def r_queue(request: Request):
-    remote_security._remote_ok(request)
+def r_queue():
     p = playback.mpv.props
     idx = p.get("playlist-pos") or 0
     paths = [e.get("filename") for e in (p.get("playlist") or [])]
@@ -117,34 +112,29 @@ def r_queue(request: Request):
 
 
 @mobile_router.post("/api/queue/jump")
-def r_jump(request: Request, body: dict):
-    remote_security._remote_ok(request)
+def r_jump(body: dict):
     return playback.queue_jump(body)
 
 
 @mobile_router.post("/api/control/{action}")
-def r_control(request: Request, action: str, body: dict | None = None):
-    remote_security._remote_ok(request)
+def r_control(action: str, body: dict | None = None):
     if action not in ("toggle", "next", "prev", "seek", "volume"):
         raise HTTPException(404)
     return playback.control(action, body)
 
 
 @mobile_router.post("/api/sleep")
-def r_sleep(request: Request, body: dict):
-    remote_security._remote_ok(request)
+def r_sleep(body: dict):
     return playback.set_sleep(body)
 
 
 @mobile_router.get("/cover/{key}")
-def r_cover(request: Request, key: str, s: int = 0):
-    remote_security._remote_ok(request)
+def r_cover(key: str, s: int = 0):
     return library.cover(key, s)
 
 
 @mobile_router.get("/api/library")
-def r_library(request: Request):
-    remote_security._remote_ok(request)
+def r_library():
     pls = [{"id": r["id"], "name": r["name"], "n": r["n"], "cover": r["cover"], "created": r.get("created"), "descr": r.get("descr") or ""} for r in playlists_api._sorted_playlists()]
     albums = []
     for a in playlists_api.fav_albums():
@@ -156,8 +146,7 @@ def r_library(request: Request):
 
 
 @mobile_router.post("/api/playctx")
-def r_playctx(request: Request, body: dict):
-    remote_security._remote_ok(request)
+def r_playctx(body: dict):
     if body.get("type") == "playlist":
         name = player_state.q("SELECT name FROM playlists WHERE id=?", (int(body["id"]),))
         paths = [r["path"] for r in player_state.q("SELECT i.path FROM playlist_items i JOIN tracks t ON t.path=i.path WHERE i.pid=? ORDER BY i.pos",
@@ -175,8 +164,7 @@ def r_playctx(request: Request, body: dict):
 
 
 @mobile_router.get("/api/l/tracks")
-def l_tracks(request: Request, type: str, id: int = 0, name: str = "", artist: str = "", text: str = "", field: str = ""):
-    remote_security._remote_ok(request)
+def l_tracks(type: str, id: int = 0, name: str = "", artist: str = "", text: str = "", field: str = ""):
     if type == "playlist":
         rows = player_state.q(f"SELECT {', '.join('t.' + c for c in library.L_COLS.split(','))} FROM playlist_items i JOIN tracks t ON t.path=i.path "
                  "WHERE i.pid=? ORDER BY i.pos", (id,))
@@ -205,10 +193,9 @@ def l_tracks(request: Request, type: str, id: int = 0, name: str = "", artist: s
 
 
 @mobile_router.get("/api/l/browse")
-def l_browse(request: Request, kind: str, sort: str = "name", rev: int = 0, offset: int = 0, limit: int = 200, fav: int = 0):
+def l_browse(kind: str, sort: str = "name", rev: int = 0, offset: int = 0, limit: int = 200, fav: int = 0):
     """Library tabs for the phone, grouped like the PC player: albums | artists | genres | songs.
     sort: name | artist | album | year | recent | count | plays | duration (depends on the tab); rev=1 flips it."""
-    remote_security._remote_ok(request)
     rows = player_state.q("SELECT id, title, artist, album, albumartist, cover, duration, lyrics, fmt, year, genre, added, path, spotify, track, disc FROM tracks")
     bl = blocked_artists.blocked_names()
     if bl:
@@ -271,9 +258,8 @@ def l_browse(request: Request, kind: str, sort: str = "name", rev: int = 0, offs
 
 
 @mobile_router.get("/api/l/artist")
-def l_artist(request: Request, name: str):
+def l_artist(name: str):
     """Artist page for the phone: their albums and their songs (most played first)."""
-    remote_security._remote_ok(request)
     me = artist_names._nrm(name)
     rows = player_state.q(f"SELECT {library.L_COLS}, year, path FROM tracks WHERE artist LIKE ? OR albumartist LIKE ?", (f"%{name}%", f"%{name}%"))
     bl = blocked_artists.blocked_names()
@@ -294,15 +280,13 @@ def l_artist(request: Request, name: str):
 
 
 @mobile_router.get("/api/l/lyrics/{tid}")
-def l_lyrics(request: Request, tid: int, romaji: int = 0, translate: str = ""):
-    remote_security._remote_ok(request)
+def l_lyrics(tid: int, romaji: int = 0, translate: str = ""):
     return lyrics_api.lyrics(tid, romaji, translate)
 
 
 @mobile_router.post("/api/l/dl/find")
-def l_dl_find(request: Request, body: dict):
+def l_dl_find(body: dict):
     """{text, where?}: a link (Spotify/Tidal/YouTube…) is read as is; a name is searched (Tidal by default)."""
-    remote_security._remote_ok(request)
     downloader_bridge._require_downloader()
     text = (body.get("text") or "").strip()
     if not text:
@@ -314,9 +298,8 @@ def l_dl_find(request: Request, body: dict):
 
 
 @mobile_router.post("/api/l/dl/start")
-def l_dl_start(request: Request, body: dict):
+def l_dl_start(body: dict):
     """{source, track_ids}: queue them in AudioForge (usual folder, usual quality)."""
-    remote_security._remote_ok(request)
     downloader_bridge._require_downloader()
     if not body.get("source") or not body.get("track_ids"):
         raise HTTPException(400)
@@ -346,9 +329,8 @@ _dl_scanned_init = [False]
 
 
 @mobile_router.get("/api/l/dl/jobs")
-def l_dl_jobs(request: Request):
+def l_dl_jobs():
     """Download queue, short: per job how many are done / failed / left."""
-    remote_security._remote_ok(request)
     downloader_bridge._require_downloader()
     try:
         jobs = httpx.get(f"{downloader_bridge.AF}/api/jobs", timeout=10).json()
@@ -372,15 +354,13 @@ def l_dl_jobs(request: Request):
 
 
 @mobile_router.post("/api/l/favorite/{tid}")
-def l_favorite(request: Request, tid: int):
-    remote_security._remote_ok(request)
+def l_favorite(tid: int):
     return library.favorite(tid)
 
 
 @mobile_router.get("/api/l/song/{tid}")
-def l_song(request: Request, tid: int):
+def l_song(tid: int):
     """Menu details: is it in Liked songs, which playlists have it."""
-    remote_security._remote_ok(request)
     r = player_state.q("SELECT path FROM tracks WHERE id=?", (tid,))
     if not r:
         raise HTTPException(404)
@@ -390,8 +370,7 @@ def l_song(request: Request, tid: int):
 
 
 @mobile_router.get("/api/l/info/{tid}")
-def l_info(request: Request, tid: int):
-    remote_security._remote_ok(request)
+def l_info(tid: int):
     out = library.track_info(tid)
     path = out.pop("path", "")
     out["codec"] = out.get("codec") or Path(path).suffix.lstrip(".").upper()
@@ -399,22 +378,19 @@ def l_info(request: Request, tid: int):
 
 
 @mobile_router.post("/api/l/playlists/add")
-def l_pl_add(request: Request, body: dict):
+def l_pl_add(body: dict):
     """{pid, ids}: add to that playlist (songs already in it are not repeated)."""
-    remote_security._remote_ok(request)
     pid = int(body["pid"])
     return playlists_api.add_to_playlists({"pids": [pid], "ids": body.get("ids") or [], "mode": {str(pid): "new"}})
 
 
 @mobile_router.post("/api/l/playlists/{pid}/remove")
-def l_pl_remove(request: Request, pid: int, body: dict):
-    remote_security._remote_ok(request)
+def l_pl_remove(pid: int, body: dict):
     return playlists_api.remove_from_playlist(pid, body)
 
 
 @mobile_router.get("/api/l/dl/services")
-def l_dl_services_get(request: Request):
-    remote_security._remote_ok(request)
+def l_dl_services_get():
     downloader_bridge._require_downloader()
     s = player_state.settings()
     return {"dl_services": s.get("dl_services") or {"superflac": True, "tidal": False, "youtube": False},
@@ -422,8 +398,7 @@ def l_dl_services_get(request: Request):
 
 
 @mobile_router.put("/api/l/dl/services")
-def l_dl_services_put(request: Request, body: dict):
-    remote_security._remote_ok(request)
+def l_dl_services_put(body: dict):
     downloader_bridge._require_downloader()
     changes = {}
     if "dl_services" in body:
@@ -438,21 +413,18 @@ def l_dl_services_put(request: Request, body: dict):
 
 
 @mobile_router.post("/api/l/block")
-def l_block(request: Request, body: dict):
+def l_block(body: dict):
     """{name}: block that artist (hidden in the player, never downloaded). Undo it in the PC player's Settings."""
-    remote_security._remote_ok(request)
     return maintenance.set_blocked({"name": body.get("name", ""), "block": True})
 
 
 @mobile_router.get("/api/l/blocked")
-def l_blocked(request: Request):
-    remote_security._remote_ok(request)
+def l_blocked():
     return blocked_artists.get_blocked()
 
 
 @mobile_router.post("/api/l/unblock")
-def l_unblock(request: Request, body: dict):
-    remote_security._remote_ok(request)
+def l_unblock(body: dict):
     name = body.get("name")
     if not isinstance(name, str) or not name.strip():
         raise HTTPException(400)
@@ -461,14 +433,12 @@ def l_unblock(request: Request, body: dict):
 
 
 @mobile_router.post("/api/l/scan")
-def l_scan(request: Request):
-    remote_security._remote_ok(request)
+def l_scan():
     return library.rescan()
 
 
 @mobile_router.post("/api/l/playlists")
-def l_pl_new(request: Request, body: dict):
-    remote_security._remote_ok(request)
+def l_pl_new(body: dict):
     r = playlists_api.new_playlist({"name": body.get("name")})
     if body.get("descr"):
         playlists_api.rename_playlist(r["id"], {"descr": body["descr"]})
@@ -478,8 +448,7 @@ def l_pl_new(request: Request, body: dict):
 
 
 @mobile_router.put("/api/l/playlists/{pid}")
-def l_pl_edit(request: Request, pid: int, body: dict):
-    remote_security._remote_ok(request)
+def l_pl_edit(pid: int, body: dict):
     if body.get("name"):
         playlists_api.rename_playlist(pid, {"name": body["name"]})
     if "descr" in body:
@@ -492,9 +461,8 @@ def l_pl_edit(request: Request, pid: int, body: dict):
 
 
 @mobile_router.post("/api/l/more")
-def l_more(request: Request, body: dict):
+def l_more(body: dict):
     """The phone's queue ran out: 10 similar songs (same logic as the PC's autocontinue), not already in the queue."""
-    remote_security._remote_ok(request)
     seeds = [int(x) for x in (body.get("ids") or []) if str(x).isdigit()][-5:]
     excl = {int(x) for x in (body.get("exclude") or []) if str(x).isdigit()}
     if not seeds:
@@ -516,9 +484,8 @@ def l_more(request: Request, body: dict):
 
 
 @mobile_router.get("/api/l/pc")
-def l_pc(request: Request, limit: int = 1000):
+def l_pc(limit: int = 1000):
     """What the PC is playing: the song, the second, play/pause and the queue from that song on."""
-    remote_security._remote_ok(request)
     p = playback.mpv.props
     entry, path, pos = playback.mpv.playing
     if not path:
@@ -534,9 +501,8 @@ def l_pc(request: Request, limit: int = 1000):
 
 
 @mobile_router.post("/api/l/pc/play")
-def l_pc_play(request: Request, body: dict):
+def l_pc_play(body: dict):
     """{ids, pos, label}: the PC plays those songs (in that order) starting at the first one, from second pos."""
-    remote_security._remote_ok(request)
     ids = [int(i) for i in (body.get("ids") or [])][:phone_audio.MAX_QUEUE]
     if not ids:
         raise HTTPException(400)
@@ -549,9 +515,8 @@ def l_pc_play(request: Request, body: dict):
 
 
 @mobile_router.post("/api/l/np")
-def l_nowplaying(request: Request, body: dict):
+def l_nowplaying(body: dict):
     """The web page tells what it plays (on play/pause/seek/new song and every 15 s) → Discord "AudioForge (web)"."""
-    remote_security._remote_ok(request)
     r = player_state.q("SELECT * FROM tracks WHERE id=?", (int(body.get("id") or 0),))
     if not r:
         return {"ok": False}
@@ -566,10 +531,9 @@ def l_nowplaying(request: Request, body: dict):
 
 
 @mobile_router.post("/api/l/where")
-def l_where(request: Request, body: dict):
+def l_where(body: dict):
     """The phone page, every ~4 s: {d, name, id, pos, playing, qi, ids?} (ids = its queue order, only when it changed).
     Answer: what the PC plays (for "Play here"), stop = the PC took the music (pause now), needq = send the queue."""
-    remote_security._remote_ok(request)
     try:
         ids = body.get("ids")
         with playback._connect_lock:
@@ -588,9 +552,8 @@ def l_where(request: Request, body: dict):
 
 
 @mobile_router.post("/api/l/pc/pause")
-def l_pc_pause(request: Request):
+def l_pc_pause():
     """The music went to the phone: pause the PC (no toggle, always pause)."""
-    remote_security._remote_ok(request)
     if not playback.mpv.props.get("idle-active"):
         playback.mpv.set("pause", True)
     return {"ok": True}

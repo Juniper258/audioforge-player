@@ -71,29 +71,26 @@ def playlists():
 @router.post("/api/playlists")
 def new_playlist(body: dict):
     name = (body.get("name") or "").strip() or player_state.tr("New playlist")
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         cur = player_state.db.execute("INSERT INTO playlists(name, created) VALUES(?,?)", (name, time.time()))
-        player_state.db.commit()
     return {"id": cur.lastrowid, "name": name}
 
 
 @router.put("/api/playlists/{pid}")
 def rename_playlist(pid: int, body: dict):
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         if "name" in body:
             player_state.db.execute("UPDATE playlists SET name=? WHERE id=?", ((body.get("name") or "").strip() or player_state.tr("Playlist"), pid))
         if "descr" in body:
             player_state.db.execute("UPDATE playlists SET descr=? WHERE id=?", ((body.get("descr") or "").strip(), pid))
-        player_state.db.commit()
     return {"ok": True}
 
 
 @router.delete("/api/playlists/{pid}")
 def delete_playlist(pid: int):
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         player_state.db.execute("DELETE FROM playlists WHERE id=?", (pid,))
         player_state.db.execute("DELETE FROM playlist_items WHERE pid=?", (pid,))
-        player_state.db.commit()
     return {"ok": True}
 
 
@@ -121,9 +118,8 @@ def playlist_cover(pid: int, body: dict):
         key = covers._save_cover(raw, custom=True)
         if not key:
             raise HTTPException(400, player_state.tr("Could not read the image"))
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         player_state.db.execute("UPDATE playlists SET cover=? WHERE id=?", (key, pid))
-        player_state.db.commit()
     return {"cover": key}
 
 
@@ -142,7 +138,7 @@ def add_to_playlists(body: dict):
     if dup:
         return {"duplicates": dup, "total": len(paths)}
     added = {}
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         for pid in body.get("pids") or []:
             m = modes.get(str(pid), "all")
             if m == "skip":
@@ -156,14 +152,13 @@ def add_to_playlists(body: dict):
                 n += 1
                 player_state.db.execute("INSERT INTO playlist_items VALUES(?,?,?,?)", (pid, p, top + n, time.time()))
             added[pid] = n
-        player_state.db.commit()
     return {"added": added}
 
 
 @router.post("/api/playlists/{pid}/move")
 def move_in_playlist(pid: int, body: dict):
     """{from, to}: positions in the list (the ones you see)."""
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         rows = player_state.db.execute("""SELECT i.rowid FROM playlist_items i JOIN tracks t ON t.path=i.path
                              WHERE i.pid=? ORDER BY i.pos""", (pid,)).fetchall()
         rows = [r[0] for r in rows]
@@ -172,7 +167,6 @@ def move_in_playlist(pid: int, body: dict):
             raise HTTPException(400)
         rows.insert(b, rows.pop(a))
         player_state.db.executemany("UPDATE playlist_items SET pos=? WHERE rowid=?", [(i + 1, r) for i, r in enumerate(rows)])
-        player_state.db.commit()
     return {"ok": True}
 
 
@@ -183,13 +177,12 @@ _undo_rm = {}
 def remove_from_playlist(pid: int, body: dict):
     paths = library._paths(body.get("ids") or [])
     items = []
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         for p in paths:
             r = player_state.db.execute("SELECT rowid, pos, added FROM playlist_items WHERE pid=? AND path=? ORDER BY pos LIMIT 1", (pid, p)).fetchone()
             if r:
                 player_state.db.execute("DELETE FROM playlist_items WHERE rowid=?", (r[0],))
                 items.append({"path": p, "pos": r[1], "added": r[2]})
-        player_state.db.commit()
     name = player_state.q("SELECT name FROM playlists WHERE id=?", (pid,))
     token = os.urandom(6).hex()
     rows = [r for p in paths for r in player_state.q("SELECT path, spotify, isrc, title, artist FROM tracks WHERE path=?", (p,))]
@@ -209,11 +202,10 @@ def restore_to_playlist(pid: int, body: dict):
     if tm:
         tm.cancel()
     n = 0
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         for it in body.get("items") or []:
             player_state.db.execute("INSERT INTO playlist_items VALUES(?,?,?,?)", (pid, it["path"], it["pos"], it.get("added") or time.time()))
             n += 1
-        player_state.db.commit()
     return {"restored": n}
 
 

@@ -77,14 +77,13 @@ def _lyrics_artist_gender(name):
         except (httpx.HTTPError, ValueError, LookupError, TypeError, AttributeError) as e:
             player_state._log(f"lyrics artist lookup failed: {e!r}")
             gender, ttl = None, 300
-        with player_state._db_lock:
+        with player_state._db_lock, player_state.db:
             now = time.time()
             player_state.db.execute("INSERT OR REPLACE INTO lyrics_artist_gender VALUES(?,?,?)",
                                     (key, gender, now + ttl))
             player_state.db.execute(
                 "DELETE FROM lyrics_artist_gender WHERE expires <= ? OR name IN "
                 "(SELECT name FROM lyrics_artist_gender ORDER BY expires DESC LIMIT -1 OFFSET 4096)", (now,))
-            player_state.db.commit()
         return gender
     except sqlite3.Error as e:
         player_state._log(f"lyrics artist cache failed: {e!r}")
@@ -152,9 +151,8 @@ def save_lyrics(tid: int, body: dict):
         player_state._atomic_write(lp, (text + "\n").encode())
     else:
         lp.unlink(missing_ok=True)
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         player_state.db.execute("UPDATE tracks SET lyrics=? WHERE id=?", (int(bool(text.strip())), tid))
-        player_state.db.commit()
     player_state._log(f"lyrics saved: {lp}")
     return {"ok": True}
 

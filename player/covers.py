@@ -82,7 +82,7 @@ def covers_cleanup():
                     tmp = f.with_suffix(".tmp"); im.save(tmp, "JPEG", quality=90); os.replace(tmp, f); shrunk += 1
         except Exception:
             pass
-    print(f"covers_cleanup: {gone} removed, {shrunk} shrunk", flush=True)
+    player_state._log(f"covers_cleanup: {gone} removed, {shrunk} shrunk")
     return {"removed": gone, "shrunk": shrunk}
 
 

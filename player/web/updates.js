@@ -1,9 +1,11 @@
-window.AudioForgeInstalledUpdate = function (host, t, restart) {
-  let dismissed, rendered;
+window.AudioForgeInstalledUpdate = function (host, t, restart, text = "AudioForge was updated to {version}. Restart the app to see the changes.") {
+  let rendered;
+  const dismissKey = "af_dismissed_update";
+  let dismissed = (() => { try { return localStorage.getItem(dismissKey); } catch { return null; } })();
   return function (version) {
     host.hidden = !version || version === dismissed;
     if (host.hidden) return;
-    const message = t("AudioForge was updated to {version}. Restart the app to see the changes.", { version });
+    const message = t(text, { version });
     if (message === rendered) return;
     rendered = message;
     const status = document.createElement("span");
@@ -20,6 +22,7 @@ window.AudioForgeInstalledUpdate = function (host, t, restart) {
     if (restart) button("Restart", restart);
     button("Close", () => {
       dismissed = version;
+      try { localStorage.setItem(dismissKey, version); } catch {}
       host.hidden = true;
     });
   };

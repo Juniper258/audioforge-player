@@ -56,7 +56,12 @@ def _changelog_css():
     return _folder_settings_asset("changelog.css", "text/css")
 
 
+def _escape_js():
+    return _folder_settings_asset("escape.js", "text/javascript")
+
+
 for asset_router in (router, mobile_router):
+    asset_router.get("/escape.js")(_escape_js)
     asset_router.get("/changelog.js")(_changelog_js)
     asset_router.get("/changelog.css")(_changelog_css)
 
@@ -98,7 +103,7 @@ def favicon():
 @router.post("/api/clientlog")
 def clientlog(body: dict):
     """Errors and freezes from the page (to find bugs that do not reproduce in tests)."""
-    print("PAGE:", str(body.get("msg", ""))[:2000], flush=True)
+    player_state._log("page: " + " ".join(str(body.get("msg", ""))[:2000].split()))
     return {"ok": True}
 
 

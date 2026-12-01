@@ -86,6 +86,8 @@ CREATE TABLE IF NOT EXISTS music_video_cache(
   candidates TEXT NOT NULL, selected TEXT);
 CREATE TABLE IF NOT EXISTS favorites(path TEXT PRIMARY KEY, ts REAL);
 CREATE TABLE IF NOT EXISTS plays(path TEXT, ts REAL);
+CREATE INDEX IF NOT EXISTS ix_plays_path ON plays(path, ts);
+CREATE INDEX IF NOT EXISTS ix_plays_ts ON plays(ts);
 CREATE TABLE IF NOT EXISTS artcache(key TEXT PRIMARY KEY, url TEXT);
 CREATE INDEX IF NOT EXISTS ix_album ON tracks(album, albumartist);
 CREATE TABLE IF NOT EXISTS playlists(id INTEGER PRIMARY KEY, name TEXT, created REAL);
@@ -112,6 +114,11 @@ CREATE TABLE IF NOT EXISTS playlist_items(pid INTEGER, path TEXT, pos REAL, adde
         conn.execute("ALTER TABLE tracks ADD COLUMN gain REAL")
         conn.commit()
 
+
+    if conn.execute("PRAGMA user_version").fetchone()[0] == 0:
+        with conn:
+            conn.execute("UPDATE tracks SET mtime=NULL WHERE fmt='MP3'")
+            conn.execute("PRAGMA user_version=1")
 
     libtools.init_duplicate_ignores(conn)
 

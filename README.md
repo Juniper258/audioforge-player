@@ -170,16 +170,7 @@ Quit the PC player. Remove the dedicated application installation directory and 
 
 ## Development
 
-Install pytest in the player environment. Tests use isolated application data by default. The optional `AF_TEST_LIBRARY_COPY` variable points to a read-only SQLite fixture for the libtools tests.
-
-```sh
-cd player
-AF_MPV_ARGS=--ao=null ../venv/bin/python -m pytest -q
-cd ..
-./i18n-check.sh
-```
-
-The i18n script also checks the analyzer environment. Use `scripts/test-instance.sh HOME_DIR PORT` to test with isolated data and silent audio output. The phone server uses the following port when enabled in the test instance. After editing `player/web/listen-theme.css`, run `python3 scripts/embed-listen-theme.py`.
+After editing `player/web/listen-theme.css`, run `python3 scripts/embed-listen-theme.py`. `./i18n-check.sh` checks that every interface string has its Spanish translation.
 
 See [LICENSE](LICENSE) for the player license.
 

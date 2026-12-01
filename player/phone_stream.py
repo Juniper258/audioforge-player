@@ -81,6 +81,14 @@ S2_AHEAD = 1.5
 
 
 _s2 = {"ids": [], "idx": 0, "at": 0.0, "fresh": True, "conn": None, "np": None}
+_tasks = set()
+
+
+def _spawn(coro):
+    task = asyncio.create_task(coro)
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return task
 
 
 def _s2_position(c, t=None):
@@ -169,17 +177,17 @@ async def _s2_feed(c):
                 if exc.status_code == 503:
                     c["feed_end"] = "music disk unavailable"
                     break
-                print(f"[listen2] song {tid} failed ({type(exc).__name__}), skipped", flush=True)
+                player_state._log(f"phone stream: song {tid} failed ({type(exc).__name__}), skipped")
             except Exception as exc:
-                print(f"[listen2] song {tid} failed ({type(exc).__name__}), skipped", flush=True)
+                player_state._log(f"phone stream: song {tid} failed ({type(exc).__name__}), skipped")
             else:
                 if c["goto"] is None and not c["dead"]:
                     status = await dec.wait()
                     if status and await run_in_threadpool(phone_audio._audio_failed, tid):
                         c["feed_end"] = "music disk unavailable"
                         break
-                    if c["pcm"] == n0:
-                        print(f"[listen2] song {tid} could not be decoded, skipped", flush=True)
+                    if c["pcm"] == n0 and not off:
+                        player_state._log(f"phone stream: song {tid} could not be decoded, skipped")
             finally:
                 if dec:
                     if dec.returncode is None:
@@ -190,6 +198,9 @@ async def _s2_feed(c):
                     await dec.communicate()
                     c["dec"] = None
             if c["goto"] is None:
+                if off > 0 and dec is not None and c["pcm"] == n0 and not c["dead"]:
+                    off = 0
+                    continue
                 skipped = skipped + 1 if c["pcm"] == n0 else 0
                 if skipped >= len(_s2["ids"]):
                     c["feed_end"] = "no playable songs"
@@ -314,12 +325,12 @@ async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, ski
     tok = request.query_params.get("c")
     if tok is not None and len(tok) > 128:
         raise HTTPException(400)
-    print(f"[listen2] stream open i={i} skip={skip} at={at}", flush=True)
+    player_state._log(f"phone stream: stream open i={i} skip={skip} at={at}")
     n = len(_s2["ids"])
     old = _s2["conn"]
     same_token = tok is not None and tok == _s2.get("tok")
     if not n:
-        print("[listen2] stream end reason=empty queue", flush=True)
+        player_state._log("phone stream: stream end reason=empty queue")
         raise HTTPException(404, "empty queue")
     if not same_token and skip is not None:
         h, hp = _s2_heard(old, t)
@@ -349,7 +360,7 @@ async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, ski
         _s2_kill(c)
         if _s2["opening"] == opening:
             _s2["opening"] = None
-        print(f"[listen2] stream end reason=encoder startup {type(exc).__name__}", flush=True)
+        player_state._log(f"phone stream: stream end reason=encoder startup {type(exc).__name__}")
         raise
     finally:
         _s2["starting"] -= 1
@@ -357,7 +368,7 @@ async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, ski
     if _s2["opening"] != opening:
         _s2_kill(c)
         await enc.communicate()
-        print("[listen2] stream end reason=superseded while opening", flush=True)
+        player_state._log("phone stream: stream end reason=superseded while opening")
         raise HTTPException(409)
     _s2.update(conn=c, opening=None)
 
@@ -376,13 +387,13 @@ async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, ski
         if _s2["conn"] is c and not _s2["fresh"]:
             _s2["idx"], _s2["at"] = _s2_heard(c)
         _s2_kill(c)
-        asyncio.create_task(reap())
-        print(f"[listen2] stream end reason={c.get('reason', reason)}", flush=True)
+        _spawn(reap())
+        player_state._log(f"phone stream: stream end reason={c.get('reason', reason)}")
 
     async def body():
         nonlocal reason
         if not c["dead"]:
-            asyncio.create_task(_s2_feed(c))
+            _spawn(_s2_feed(c))
         try:
             while not c["dead"]:
                 b = await enc.stdout.read(16384)
@@ -449,7 +460,7 @@ def l_s2_cmd(request: Request, body: dict):
     c, cmd, t = _s2["conn"], body.get("cmd"), body.get("t")
     i, pos = _s2_heard(c, t)
     if cmd not in ("play", "pause"):
-        print(f"[listen2] cmd {cmd} reload={body.get('reload')} heard={i} live={bool(c and not c['dead'])}", flush=True)
+        player_state._log(f"phone stream: cmd {cmd} reload={body.get('reload')} heard={i} live={bool(c and not c['dead'])}")
     if cmd == "pause":
         if c and not c["pt"]:
             last = float(t) if t is not None and math.isfinite(float(t)) else _s2_position(c)

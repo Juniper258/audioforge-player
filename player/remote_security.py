@@ -93,9 +93,15 @@ _remote_limits = OrderedDict()
 _remote_limits_lock = threading.Lock()
 
 
+def _client_key(request: Request) -> str:
+    host = request.client.host if request.client else ""
+    if host in ("127.0.0.1", "::1"):
+        return request.headers.get("cf-connecting-ip", host)
+    return host
+
+
 def _remote_limit(request: Request, group: str, limit: int):
-    client = request.client
-    key = (client.host if client else "", group)
+    key = (_client_key(request), group)
     now = time.monotonic()
     with _remote_limits_lock:
         start, count = _remote_limits.get(key, (now, 0))

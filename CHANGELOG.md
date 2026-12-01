@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.2
+
+- Fix audio requests that could return a server error when a music file disappeared during loading.
+- Let phone browsers check audio headers and byte ranges before downloading the track.
+- Play compressed surround tracks on the phone in stereo.
+- Refresh the phone’s compressed copy when the source file is replaced, even within the same second.
+- Try a compatible AAC copy when the phone cannot decode the original, and show an error if recovery keeps failing.
+- Advance to the next song when a compressed copy ends, even if its duration is shorter than the library’s estimate.
+- Find playable audio files whose extensions do not match their contents.
+- Fix seeks on VBR MP3s that showed the wrong duration, including tracks already in the library.
+- Resume from the beginning if the phone’s saved position is beyond the end of a streamed song.
+- Send the correct audio type to the phone when a known container has the wrong file extension.
+- Keep the next song at its start when a desktop handoff track cannot be opened.
+- Resume the desktop queue from the last position after restarting a crashed audio engine.
+- Count a play only after you have really listened to half the song or four minutes, so restarts, device handoffs and seeks no longer inflate play counts.
+- Show the artist description in the interface language, with the other language as a fallback.
+- Load Home instantly: the play history is indexed and the mixes refresh in the background instead of blocking the page.
+- Use the same speed button and panel on the phone page as on the desktop, next to the devices button, with a smaller panel.
+- Show notices on the phone as cards below the status bar instead of strips hidden behind it, and keep a closed update notice closed.
+
 ## 1.1.1
 
 - Fix the playlist assistant returning unrelated songs: it now understands Spanish and English requests, genres and their regional variants, eras ("old school", "90s"), moods, activities and exclusions ("without trap").

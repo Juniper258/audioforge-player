@@ -92,9 +92,8 @@ def _require_downloader():
         raise HTTPException(404)
 
 
-with player_state._db_lock:
+with player_state._db_lock, player_state.db:
     player_state.db.execute("CREATE TABLE IF NOT EXISTS links(path TEXT PRIMARY KEY, spotify TEXT, tidal TEXT, ts REAL)")
-    player_state.db.commit()
 
 
 _links_lock = threading.Lock()
@@ -134,9 +133,8 @@ def song_links(tid: int):
         if note:
             notes[name] = note
     if out["spotify"] or out["tidal"]:
-        with player_state._db_lock:
+        with player_state._db_lock, player_state.db:
             player_state.db.execute("INSERT OR REPLACE INTO links VALUES(?,?,?,?)", (row["path"], out["spotify"], out["tidal"], time.time()))
-            player_state.db.commit()
     return out | {"notes": notes}
 
 

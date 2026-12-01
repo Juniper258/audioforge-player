@@ -32,26 +32,34 @@ def parse_changelog(text):
             for version in sorted(sections, key=version_tuple, reverse=True)]
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _read(path, mtime):
     return parse_changelog(path.read_text(encoding="utf-8"))
 
 
-@router.get("/api/changelog")
-def get_changelog():
-    path = player_state.HERE.parent / "CHANGELOG.md"
+def _load(path):
     try:
-        versions = _read(path, path.stat().st_mtime_ns)
+        return _read(path, path.stat().st_mtime_ns)
     except (OSError, UnicodeError):
-        versions = []
+        return []
+
+
+@router.get("/api/changelog")
+def get_changelog(lang: str | None = None):
+    root = player_state.HERE.parent
+    versions = _load(root / "CHANGELOG.md")
+    settings = player_state.settings()
+    if (lang if lang in ("es", "en") else settings.get("lang")) == "es":
+        spanish = {v["version"]: v["changes"] for v in _load(root / "CHANGELOG.es.md")}
+        versions = [{"version": v["version"], "changes": spanish.get(v["version"]) or v["changes"]} for v in versions]
     try:
-        seen = version_tuple(player_state.settings().get("changelog_seen", ""))
+        seen = version_tuple(settings.get("changelog_seen", ""))
     except ValueError:
         seen = ()
     return {"versions": versions, "unread": bool(versions and version_tuple(versions[0]["version"]) > seen)}
 
 
 @mobile_router.get("/api/l/changelog")
-def get_mobile_changelog(request: Request):
+def get_mobile_changelog(request: Request, lang: str | None = None):
     remote_security._remote_ok(request)
-    return get_changelog()
+    return get_changelog(lang)

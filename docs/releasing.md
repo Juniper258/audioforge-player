@@ -1,6 +1,8 @@
 # Releasing
 
-`packaging/release.sh` builds every package into `~/Escritorio/audioforge-releases` (or the directory passed as first argument), writes `SHA256SUMS` and signs the update archives when a key is available. It never creates a GitHub release or a tag.
+`packaging/release.sh` builds every package into `~/audioforge-releases` (or the directory passed as first argument), writes `SHA256SUMS` and signs the update archives when a key is available. It never creates a GitHub release or a tag.
+
+Before building, add the new version to `CHANGELOG.md` and its Spanish translation to `CHANGELOG.es.md`. The "What's new" panel shows the Spanish notes when the interface is in Spanish and falls back to English for any version that is missing there.
 
 ## Assets
 

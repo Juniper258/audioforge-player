@@ -3,7 +3,6 @@ import math
 import os
 import random
 import re
-import sqlite3
 import subprocess
 import threading
 import time
@@ -35,7 +34,7 @@ class MPV:
     def __init__(self):
         self.proc = None
         self.sock = None
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.rid = 0
         self.waiting: dict[int, dict] = {}
         self.props: dict = {}
@@ -53,8 +52,12 @@ class MPV:
         self.resume_position = 0
 
     def start(self):
-        if self.proc and self.proc.poll() is None:
-            return
+        with self.lock:
+            if self.proc and self.proc.poll() is None:
+                return
+            self._start()
+
+    def _start(self):
         platform_compat.ipc_remove(player_state.SOCK)
         self._clear_playing()
         self.props.clear()
@@ -83,21 +86,21 @@ class MPV:
             self.proc = None
             player_health._health_check(failure="audio")
             raise
-        threading.Thread(target=self._reader, daemon=True).start()
+        threading.Thread(target=self._reader, args=(self.sock,), daemon=True).start()
         self.cmd("request_log_messages", "error")
         for i, p in enumerate(("pause", "time-pos", "duration", "playlist-pos", "playlist-count", "path",
                                "volume", "loop-file", "loop-playlist", "idle-active", "playlist",
                                "audio-device-list")):
             self.cmd("observe_property", i + 1, p)
 
-    def _reader(self):
+    def _reader(self, sock):
         buf = b""
-        while True:
+        while self.sock is sock:
             try:
-                chunk = self.sock.recv(65536)
+                chunk = sock.recv(65536)
             except OSError:
                 return
-            if not chunk:
+            if not chunk or self.sock is not sock:
                 return
             buf += chunk
             while b"\n" in buf:
@@ -192,15 +195,22 @@ class MPV:
                     break
 
     def cmd(self, *args, wait=False):
-        if not self.proc or self.proc.poll() is not None:
-            self.start()
         with self.lock:
+            self.start()
             self.rid += 1
             rid = self.rid
             slot = {"ev": threading.Event(), "r": None}
             if wait:
                 self.waiting[rid] = slot
-            self.sock.sendall(json.dumps({"command": list(args), "request_id": rid}).encode() + b"\n")
+            message = json.dumps({"command": list(args), "request_id": rid}).encode() + b"\n"
+            try:
+                self.sock.sendall(message)
+            except OSError:
+                if self.proc and self.proc.poll() is None:
+                    self.proc.terminate()
+                self.proc = None
+                self._start()
+                self.sock.sendall(message)
         if wait:
             slot["ev"].wait(3)
             self.waiting.pop(rid, None)
@@ -281,15 +291,11 @@ def play_paths(paths: list[str], index: int = 0, pos: float = 0, paused: bool = 
     if pos > 1:
         for _ in range(100):
             if getattr(mpv, "loads", 0) > n0 and mpv.props.get("path") == paths[index]:
-                break
-            time.sleep(0.05)
-        n1 = getattr(mpv, "loads", 0)
-        mpv.cmd("seek", pos, "absolute", wait=True)
-        for _ in range(8):
-            time.sleep(0.05)
-            if getattr(mpv, "loads", 0) != n1:
                 mpv.cmd("seek", pos, "absolute", wait=True)
                 break
+            if getattr(mpv, "interrupted", None):
+                break
+            time.sleep(0.05)
     mpv.set("pause", paused)
 
 
@@ -333,6 +339,11 @@ def playback_speed(settings):
     return 1.0 if settings.get("bitperfect") else settings.get("speed", 1.0)
 
 
+def _mpv_exited():
+    proc = getattr(mpv, "proc", None)
+    return proc is not None and proc.poll() is not None
+
+
 def state() -> dict:
     settings = player_state.settings()
     p = mpv.props
@@ -350,7 +361,7 @@ def state() -> dict:
         "speed": playback_speed(settings),
         "next_cover": next_track[0]["cover"] if next_track else None,
         "track": cur, "pos": pos, "duration": (p.get("duration") if path == p.get("path") else None) or (cur or {}).get("duration") or 0,
-        "paused": bool(p.get("pause")) or bool(p.get("idle-active")), "volume": settings.get("sys_volume", 50) if settings.get("bitperfect") else p.get("volume", settings["volume"]),
+        "paused": _mpv_exited() or bool(p.get("pause")) or bool(p.get("idle-active")), "volume": settings.get("sys_volume", 50) if settings.get("bitperfect") else p.get("volume", settings["volume"]),
         "bitperfect": bool(settings.get("bitperfect")),
         "index": idx, "count": p.get("playlist-count", 0),
         "repeat": "one" if p.get("loop-file") in ("inf", True) else ("all" if p.get("loop-playlist") in ("inf", True) else "off"),
@@ -383,7 +394,7 @@ def _connect_active():
 
 fx = {"cf": player_state.settings().get("crossfade") or 0, "bp": bool(player_state.settings().get("bitperfect")), "base": player_state.settings()["volume"],
       "fading": 0.0, "faded": False, "sleep_until": 0, "sleep_eot": False, "sleep_gen": 0, "sleep_fade": False,
-      "maxpos": 0, "prev": None, "sent": None}
+      "maxpos": 0, "prev": None, "sent": None, "heard": 0.0, "heard_at": None, "counted": False}
 
 
 gain_state = {"running": False, "done": 0, "total": 0}
@@ -405,6 +416,21 @@ def _vol_to(v):
         mpv.set("volume", v)
 
 
+def _heard(pos, dur):
+    last, fx["heard_at"] = fx["heard_at"], pos
+    if last is not None and 0 < pos - last <= 3:
+        fx["heard"] += pos - last
+    if fx["counted"] or fx["heard"] < min(240, dur / 2):
+        return False
+    fx["counted"] = True
+    return True
+
+
+def _record_play(path):
+    with player_state._db_lock, player_state.db:
+        player_state.db.execute("INSERT INTO plays VALUES(?,?)", (path, time.time()))
+
+
 def _on_time():
     """On every time-pos: stop when the song ends (sleep timer) and lower the volume at the end (fade)."""
     p = mpv.props
@@ -412,6 +438,8 @@ def _on_time():
     if pos is None or not dur:
         return
     fx["maxpos"] = max(fx["maxpos"], pos)
+    if _heard(pos, dur) and p.get("path"):
+        threading.Thread(target=_record_play, args=(p["path"],), daemon=True).start()
     left = dur - pos
     if fx["sleep_eot"] and left < 0.8 and not p.get("pause"):
         fx["sleep_eot"] = False
@@ -464,6 +492,7 @@ def _on_track(t):
         threading.Thread(target=scrobbling._scrobble, args=prev, daemon=True).start()
     threading.Thread(target=scrobbling._scrobble, args=(t, 0, True), daemon=True).start()
     fx["maxpos"] = 0
+    fx.update(heard=0.0, heard_at=None, counted=False)
 
 
 def _sleep_run(gen):
@@ -523,9 +552,8 @@ def gain_worker():
                 if physical is None:
                     return
                 g = _measure(physical) if os.path.exists(physical) else 0.0
-                with player_state._db_lock:
+                with player_state._db_lock, player_state.db:
                     player_state.db.execute("UPDATE tracks SET gain=? WHERE id=?", (g, r["id"]))
-                    player_state.db.commit()
                 gain_state["done"] += 1
                 time.sleep(0.3)
     except Exception:
@@ -577,14 +605,6 @@ def _changed(name):
         threading.Thread(target=_maybe_continue, daemon=True).start()
     if name in ("path", "pause", "idle-active"):
         discord.poke()
-    if name == "path" and mpv.props.get("path"):
-        with player_state._db_lock:
-            try:
-                player_state.db.execute("INSERT INTO plays VALUES(?,?)", (mpv.props["path"], time.time()))
-                player_state.db.commit()
-            except sqlite3.Error:
-                player_state.db.rollback()
-                raise
     if name == "volume" and mpv.props.get("volume") is not None and not fx["bp"] and not _fading():
         fx["base"], fx["sent"] = mpv.props["volume"], None
         threading.Thread(target=player_state.save_settings, args=({"volume": round(mpv.props["volume"])},), daemon=True).start()
@@ -769,6 +789,12 @@ def queue_jump(body: dict):
 @router.post("/api/control/{action}")
 def control(action: str, body: dict | None = None):
     body = body or {}
+    if action in ("toggle", "play") and _mpv_exited():
+        snap = _session_snapshot()
+        if snap:
+            index = min(snap["index"], len(snap["paths"]) - 1)
+            play_paths(snap["paths"], index, snap["pos"])
+            return control("repeat", {"mode": snap["repeat"]})
     if action == "toggle":
         interrupted = getattr(mpv, "interrupted", None)
         if interrupted:

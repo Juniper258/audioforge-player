@@ -561,8 +561,12 @@ def _why_tr(w: str) -> str:
     return player_state.tr(w)
 
 
+def _mix_key():
+    return _today(), library.scan_state.get("last"), len(rec_jobs), player_state.settings().get("lang")
+
+
 def build_mixes():
-    key = (_today(), library.scan_state.get("last"), len(rec_jobs), player_state.settings().get("lang"))
+    key = _mix_key()
     if _mix_cache["key"] == key:
         return _mix_cache["data"]
     rows = _rows_for_mixes()
@@ -637,8 +641,24 @@ def build_mixes():
     return out
 
 
+_mix_refresh = threading.Lock()
+
+
+def _refresh_mixes():
+    with _mix_refresh:
+        build_mixes()
+
+
+def warm_mixes():
+    threading.Thread(target=_refresh_mixes, daemon=True).start()
+
+
 @router.get("/api/mixes")
 def get_mixes():
+    if _mix_cache["data"] and _mix_cache["key"] != _mix_key():
+        if not _mix_refresh.locked():
+            threading.Thread(target=_refresh_mixes, daemon=True).start()
+        return _mix_cache["data"]
     return build_mixes()
 
 
@@ -843,12 +863,11 @@ def playlist_build(body: dict):
 def playlist_build_save(body: dict):
     name = (body.get("name") or "").strip() or player_state.tr("New playlist")
     paths = library._paths([int(i) for i in body.get("ids") or []])
-    with player_state._db_lock:
+    with player_state._db_lock, player_state.db:
         cur = player_state.db.execute("INSERT INTO playlists(name, created) VALUES(?,?)", (name, time.time()))
         pid, now = cur.lastrowid, time.time()
         player_state.db.executemany("INSERT INTO playlist_items(pid, path, pos, added) VALUES(?,?,?,?)",
                        [(pid, p, i, now) for i, p in enumerate(paths)])
-        player_state.db.commit()
     return {"id": pid, "name": name, "n": len(paths)}
 
 

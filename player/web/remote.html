@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="i18n.js"></script>
+<script src="escape.js"></script>
 <script src="updates.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -286,11 +287,6 @@ applyI18n();
     var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
     return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0")
              : m + ":" + String(s).padStart(2, "0");
-  }
-  function esc(x) {
-    return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
   }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
