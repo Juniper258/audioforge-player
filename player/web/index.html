@@ -828,7 +828,13 @@ const MI = Object.fromEntries(Object.entries({
   video: '<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
 }).map(([k, v]) => [k, LU(v, k === "heartf" ? " luf" : "")]));
-const img = (key, cls = "", big = false, icon = IC.note, lazy = true) => key ? `<img ${lazy ? 'loading="lazy" ' : ""}class="${cls}" src="/cover/${encodeURIComponent(key)}?s=${big ? 1 : 2}">` : `<div class="ph ${cls}">${icon}</div>`;
+const img = (key, cls = "", big = false, icon = IC.note, lazy = true) => {
+  const placeholder = `<div class="ph ${cls}">${icon}</div>`;
+  return key ? `<img ${lazy ? 'loading="lazy" ' : ""}class="${cls}" data-ph="${esc(placeholder)}" src="/cover/${encodeURIComponent(key)}?s=${big ? 1 : 2}">` : placeholder;
+};
+document.addEventListener("error", e => {
+  if (e.target.matches?.("img[data-ph]")) e.target.outerHTML = e.target.dataset.ph;
+}, true);
 let _lazyT = 0;
 document.addEventListener("scroll", e => {
   const box = e.target && e.target.nodeType === 1 ? e.target : document.documentElement;

@@ -5,6 +5,7 @@
 - Update the lyrics cover immediately when the track changes on desktop and mobile.
 - Fix the song information button doing nothing while the lyrics are open on desktop: it now leaves the lyrics and shows the song information.
 - Fix missing artist photos (broken images in the daily mixes) and slow cover loading: the cover cache cleanup no longer deletes covers that are still in use, and missing artist photos are downloaded again.
+- Show the usual placeholder instead of a broken image when a cover fails to load.
 
 ## 1.0.2
 
