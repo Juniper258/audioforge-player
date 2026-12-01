@@ -659,7 +659,8 @@ def get_mixes():
         if not _mix_refresh.locked():
             threading.Thread(target=_refresh_mixes, daemon=True).start()
         return _mix_cache["data"]
-    return build_mixes()
+    with _mix_refresh:
+        return build_mixes()
 
 
 @router.post("/api/mixes/reroll")

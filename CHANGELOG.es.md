@@ -1,5 +1,11 @@
 # Novedades
 
+## 1.1.3
+
+- Si falla la actualización en línea de un artista, se conserva la descripción guardada en vez de cambiarla por una vacía, y los artistas sin descripción se vuelven a intentar al día siguiente.
+- El reproductor se identifica ante MusicBrainz con la página del proyecto, para que limite menos las búsquedas de artistas.
+- Al abrir Inicio justo después de arrancar, se espera a los mixes que ya se están calculando en vez de calcularlos dos veces.
+
 ## 1.1.2
 
 - Evita errores del servidor al reproducir una canción si el archivo desaparece durante la carga.

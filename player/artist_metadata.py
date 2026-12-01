@@ -22,7 +22,7 @@ router = APIRouter(dependency_overrides_provider=app)
 player_state.db.execute("CREATE TABLE IF NOT EXISTS artistinfo(name TEXT PRIMARY KEY, data TEXT, ts REAL)")
 
 
-_MB_HDR = {"User-Agent": "AudioForgePlayer/1.0 (local app)"}
+_MB_HDR = {"User-Agent": "AudioForgePlayer/1.1 ( https://github.com/Juniper258/audioforge-player )"}
 
 
 _mb_lock = threading.Lock()
@@ -121,11 +121,15 @@ def artist_info(name: str, isrc: str = "", lang: str = ""):
     lang = lang if lang in ("es", "en") else settings.get("lang", "en")
     key = name if _ovr(name) else name.casefold()
     c = player_state.q("SELECT data, ts FROM artistinfo WHERE name=?", (key,))
-    if c and time.time() - c[0]["ts"] < 30 * 86400:
-        cached = json.loads(c[0]["data"])
-        if "bios" in cached or "bio" not in cached:
+    cached = json.loads(c[0]["data"]) if c else None
+    if cached is not None:
+        age = time.time() - c[0]["ts"]
+        fresh = "bios" in cached if "bio" in cached or cached.get("bios") else age < 86400
+        if fresh and age < 30 * 86400:
             return _in_language(cached, lang)
     d = _artist_lookup(name, isrc)
+    if cached and cached.get("bio") and not d.get("bios"):
+        return {k: v for k, v in cached.items() if k != "bios"}
     with player_state._db_lock, player_state.db:
         player_state.db.execute("INSERT OR REPLACE INTO artistinfo VALUES(?,?,?)", (key, json.dumps(d), time.time()))
     return _in_language(d, lang)

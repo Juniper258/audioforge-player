@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3
+
+- Keep the saved artist description when an online refresh fails instead of replacing it with an empty one, and retry artists without a description the next day.
+- Identify the player to MusicBrainz with its project page so artist lookups are rate-limited less often.
+- Wait for the startup mix build instead of building the mixes twice when Home opens right after launching.
+
 ## 1.1.2
 
 - Fix audio requests that could return a server error when a music file disappeared during loading.
