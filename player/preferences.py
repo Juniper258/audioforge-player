@@ -67,6 +67,8 @@ def put_settings(body: dict):
     if "audio_device" in body:
         playback.apply_audio_device(body["audio_device"])
     s = player_state.save_settings({k: v for k, v in body.items() if k not in ("folder_filesystems", "audio_device")})
+    if "prevent_sleep" in body:
+        playback.sleep_inhibition.update(playback.mpv.props, s)
     if "folders" in body:
         if s["current"] not in s["folders"]:
             s = player_state.save_settings({"current": s["folders"][0] if s["folders"] else ""})
@@ -80,6 +82,7 @@ def put_settings(body: dict):
     if "speed" in body or "bitperfect" in body:
         playback.mpv.set("speed", playback.playback_speed(s))
     if "bitperfect" in body:
+        playback.fx["bp"] = bool(s.get("bitperfect"))
         if s.get("bitperfect") and platform_compat.system_volume_supported():
             out = subprocess.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], capture_output=True, text=True).stdout
             m = re.search(r"([\d.]+)", out)

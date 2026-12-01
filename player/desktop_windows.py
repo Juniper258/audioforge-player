@@ -1,4 +1,5 @@
 import importlib
+import json
 import os
 import shutil
 import subprocess
@@ -12,6 +13,12 @@ import platform_compat
 import store
 import update_launcher
 import windows_startup
+from i18n_es import ES
+from player_settings import DEFAULTS
+
+
+def tr(text):
+    return ES.get(text, text) if store.read_settings(store.data_dir(), DEFAULTS)["lang"] == "es" else text
 
 DEFAULT_PORT = 47661
 WEBVIEW2_KEYS = (
@@ -58,11 +65,10 @@ def start_server(root, trial):
     env = os.environ | {"AF_PLAYER_APP": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1"}
     runtime = Path(sys.executable).with_name("python.exe")
     python = str(runtime if runtime.exists() else sys.executable)
-    command = [python, str(root / "player" / "runtime_logs.py"), "server:app", "--app-dir", str(root / "player"),
-               "--host", "127.0.0.1", "--port", str(PORT), "--no-access-log"]
+    command = [python, str(root / "player" / "runtime_logs.py"), "--owned-port", str(PORT)]
     windows_startup.log(f"Starting server: {command}")
     with open(boot, "ab") as sink:
-        proc = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=sink, stderr=sink,
+        proc = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.PIPE, stdout=sink, stderr=sink,
                                 **platform_compat.process_flags())
     update_launcher.mark_server(trial, proc.pid)
     for _ in range(300):
@@ -74,18 +80,31 @@ def start_server(root, trial):
         time.sleep(0.1)
     exited = proc.poll()
     if exited is None:
-        proc.terminate()
+        stop_server(proc)
     windows_startup.log(f"Server did not come up (exit code {exited})")
     raise SystemExit(server_failure(boot, log))
 
 
 def stop_server(proc):
-    if proc and proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(10)
-        except subprocess.TimeoutExpired:
+    if not proc or proc.poll() is not None:
+        return
+    try:
+        proc.stdin.close()
+    except OSError:
+        pass
+    try:
+        proc.wait(12)
+    except subprocess.TimeoutExpired:
+        if platform_compat.is_windows():
+            try:
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], timeout=5,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               **platform_compat.process_flags())
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        if proc.poll() is None:
             proc.kill()
+        proc.wait()
 
 
 def tray_image(root):
@@ -138,8 +157,8 @@ def run_browser(proc, trial):
         import PIL.Image
         image = PIL.Image.open(Path(__file__).parent / "web" / "apple-touch-icon.png")
         icon = pystray.Icon("audioforge-player", image, "AudioForge Player",
-                            pystray.Menu(pystray.MenuItem("Open", lambda *_: webbrowser.open(URL), default=True),
-                                         pystray.MenuItem("Quit", lambda icon, *_: icon.stop())))
+                            pystray.Menu(pystray.MenuItem(tr("Open"), lambda *_: webbrowser.open(URL), default=True),
+                                         pystray.MenuItem(tr("Quit"), lambda icon, *_: icon.stop())))
         icon.run()
     except Exception as error:
         windows_startup.log(f"Tray icon unavailable: {error!r}")
@@ -148,7 +167,7 @@ def run_browser(proc, trial):
     return 0
 
 
-def run_window(root, trial):
+def run_window(root, trial, args=()):
     proc = start_server(root, trial)
     if not webview2_installed():
         windows_startup.log("The Microsoft Edge WebView2 runtime is not installed")
@@ -159,7 +178,7 @@ def run_window(root, trial):
     except ImportError as error:
         windows_startup.log(f"Window libraries unavailable: {error!r}")
         return run_browser(proc, trial)
-    state = {"quit": False, "window": None}
+    state = {"quit": False, "window": None, "restart": False}
 
     def show(*_):
         window = state["window"]
@@ -174,22 +193,68 @@ def run_window(root, trial):
             state["window"].destroy()
 
     icon = pystray.Icon("audioforge-player", tray_image(root), "AudioForge Player",
-                        pystray.Menu(pystray.MenuItem("Show", show, default=True),
-                                     pystray.MenuItem("Quit", quit_app)))
+                        pystray.Menu(pystray.MenuItem(tr("Show AudioForge Player"), show, default=True),
+                                     pystray.MenuItem(tr("Quit"), quit_app)))
+
+    def setup_drop():
+        try:
+            from webview.dom import DOMEventHandler
+
+            def receive(event):
+                from m3u import read_file
+
+                if (window.get_current_url() or "").split("#", 1)[0] != URL:
+                    return
+                for item in event.get("dataTransfer", {}).get("files", []):
+                    path = item.get("pywebviewFullPath")
+                    if not path or Path(path).suffix.lower() not in (".m3u", ".m3u8"):
+                        continue
+                    try:
+                        payload = read_file(Path(path))
+                    except (OSError, ValueError):
+                        payload = {}
+                    window.evaluate_js(f"window.onM3uPicked?.({json.dumps(payload)})")
+
+            window.dom.document.events.drop += DOMEventHandler(receive)
+            window.evaluate_js("window.m3uNativeDrop = true")
+        except (ImportError, AttributeError, RuntimeError):
+            pass
+
+    class Bridge:
+        def pick_m3u(self):
+            from m3u import read_file
+
+            window = state["window"]
+            if (window.get_current_url() or "").split("#", 1)[0] != URL:
+                return None
+            paths = window.create_file_dialog(webview.FileDialog.OPEN, file_types=(tr("M3U playlists") + " (*.m3u;*.m3u8)",))
+            if paths:
+                return read_file(Path(paths[0]))
+            return None
+
+        def restart(self):
+            state["restart"] = True
+            quit_app()
+
+    if hasattr(webview, "settings"):
+        webview.settings["ALLOW_DOWNLOADS"] = True
     icon.run_detached()
-    window = webview.create_window("AudioForge Player", URL, width=1400, height=880)
+    options = {"minimized": True} if store.read_settings(store.data_dir(), DEFAULTS)["start_minimized"] else {}
+    window = webview.create_window("AudioForge Player", URL, width=1400, height=880, js_api=Bridge(), **options)
     state["window"] = window
 
     def closing():
-        if state["quit"]:
+        if state["quit"] or not store.read_settings(store.data_dir(), DEFAULTS)["close_to_tray"]:
             return True
         window.hide()
         return False
 
     window.events.closing += closing
     window.events.shown += lambda: update_launcher.mark_started(trial)
+    if hasattr(window.events, "loaded"):
+        window.events.loaded += setup_drop
     try:
-        webview.start(storage_path=str(store.cache_dir() / "webview"))
+        webview.start(storage_path=str(store.cache_dir() / "webview"), private_mode=False)
     except Exception as error:
         import traceback
         windows_startup.log(f"The window failed, using the browser: {error!r}\n{traceback.format_exc()}")
@@ -197,6 +262,9 @@ def run_window(root, trial):
         return run_browser(proc, trial)
     icon.stop()
     stop_server(proc)
+    if state["restart"]:
+        subprocess.Popen([sys.executable, str(root / "player-app"), *args], cwd=root,
+                         stdin=subprocess.DEVNULL, **platform_compat.process_flags())
     return 0
 
 
@@ -233,7 +301,7 @@ def main(root, args, trial):
     if "--headless" in args:
         return run_headless(root, trial)
     windows_startup.log("Windows media integration (SMTC) is unavailable in this build.")
-    return run_window(root, trial)
+    return run_window(root, trial, args)
 
 
 def launch(root, args):

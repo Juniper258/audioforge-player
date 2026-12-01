@@ -20,6 +20,7 @@ import player_health
 import platform_compat
 import player_state
 import scrobbling
+import sleep_inhibition
 import store
 import updates
 from applications import app
@@ -94,6 +95,13 @@ class MPV:
             self.cmd("observe_property", i + 1, p)
 
     def _reader(self, sock):
+        try:
+            self._read_events(sock)
+        finally:
+            if self.sock is sock:
+                sleep_inhibition.inhibitor.set_active(False)
+
+    def _read_events(self, sock):
         buf = b""
         while self.sock is sock:
             try:
@@ -306,6 +314,7 @@ def play_context(paths, start, ctype, name, shuffle=None, pos=0, paused=False):
     if start is None and not shuffle and ctype in ("folder", "songs") and len(paths) > 1:
         i = random.randrange(len(paths))
         paths = paths[i:] + paths[:i]
+    ctx.pop("queue_cleared", None)
     ctx.update(type=ctype, name=name, original=list(paths), shuffle=shuffle)
     if shuffle:
         first = [paths[start]] if start is not None and 0 <= start < len(paths) else []
@@ -416,6 +425,40 @@ def _vol_to(v):
         mpv.set("volume", v)
 
 
+_pause_lock = threading.RLock()
+_pause_ramping = False
+
+
+def set_paused(paused):
+    global _pause_ramping
+
+    with _pause_lock:
+        props = mpv.props
+        settings = player_state.settings()
+        if (props.get("pause") == paused or props.get("idle-active") or not props.get("path")
+                or settings.get("bitperfect") or not settings.get("pause_fade", True) or fx["sleep_fade"]):
+            mpv.set("pause", paused)
+            return
+        start, target = (props.get("volume") or 0, 0) if paused else (0, _base())
+        _pause_ramping = True
+        fx["sent"] = None
+        try:
+            if not paused:
+                _vol_to(0)
+                mpv.set("pause", False)
+            for step in range(1, 11):
+                time.sleep(0.025)
+                if fx["bp"]:
+                    break
+                _vol_to(start + (target - start) * step / 10)
+            if paused:
+                mpv.set("pause", True)
+        finally:
+            if not fx["bp"]:
+                _vol_to(_base())
+            _pause_ramping = False
+
+
 def _heard(pos, dur):
     last, fx["heard_at"] = fx["heard_at"], pos
     if last is not None and 0 < pos - last <= 3:
@@ -447,7 +490,7 @@ def _on_time():
         threading.Thread(target=lambda: mpv.cmd("playlist-next"), daemon=True).start()
         return
     cf = fx["cf"]
-    if not cf or fx["bp"] or fx["sleep_fade"]:
+    if not cf or fx["bp"] or fx["sleep_fade"] or _pause_ramping:
         return
     if left < cf and ctx["type"] != "album" and p.get("loop-file") not in ("inf", True) and dur > cf * 3:
         fx["faded"] = True
@@ -461,6 +504,8 @@ def _ramp_in():
     steps = 12
     for i in range(1, steps + 1):
         time.sleep(min(fx["cf"], 4) / steps)
+        if _pause_ramping or fx["bp"]:
+            return
         _vol_to(_base() * i / steps)
 
 
@@ -604,6 +649,7 @@ def _changed(name):
         _on_track(t)
         threading.Thread(target=_maybe_continue, daemon=True).start()
     if name in ("path", "pause", "idle-active"):
+        sleep_inhibition.update(mpv.props, player_state.settings())
         discord.poke()
     if name == "volume" and mpv.props.get("volume") is not None and not fx["bp"] and not _fading():
         fx["base"], fx["sent"] = mpv.props["volume"], None
@@ -745,12 +791,25 @@ def shuffle_toggle(body: dict | None = None):
 @router.post("/api/queue/add")
 def queue_add(body: dict):
     paths = library._paths(body.get("ids") or [])
+    if paths:
+        ctx.pop("queue_cleared", None)
     if mpv.props.get("idle-active") or not mpv.props.get("playlist"):
         ctx.update(type="queue", name=player_state.tr("Your queue"), original=list(paths), shuffle=False)
         play_paths(paths, 0)
         return {"ok": True}
     for p in (reversed(paths) if body.get("next") else paths):
         mpv.cmd("loadfile", p, "insert-next" if body.get("next") else "append")
+    return {"ok": True}
+
+
+@router.post("/api/queue/clear")
+def queue_clear():
+    with _cont_lock:
+        if mpv.props.get("playlist"):
+            mpv.cmd("playlist-clear", wait=True)
+        current = mpv.props.get("path")
+        ctx["original"] = [current] if current else []
+        ctx["queue_cleared"] = True
     return {"ok": True}
 
 
@@ -811,14 +870,15 @@ def control(action: str, body: dict | None = None):
             mpv.interrupted = None
         if mpv.props.get("idle-active"):
             raise HTTPException(409, player_state.tr("Nothing in the queue"))
-        mpv.cmd("cycle", "pause")
+        with _pause_lock:
+            set_paused(not bool(mpv.cmd("get_property", "pause", wait=True)))
     elif action == "play":
         if mpv.props.get("idle-active"):
             if mpv.props.get("playlist-count"):
                 mpv.cmd("playlist-play-index", 0)
-        mpv.set("pause", False)
+        set_paused(False)
     elif action == "pause":
-        mpv.set("pause", True)
+        set_paused(True)
     elif action == "pause-for-video":
         track = library.track_by_path(mpv.props.get("path"))
         if not track or type(body.get("id")) is not int or track["id"] != body["id"]:
@@ -840,7 +900,10 @@ def control(action: str, body: dict | None = None):
             subprocess.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{min(v, 100) / 100:.2f}"], check=False)
             player_state.save_settings({"sys_volume": round(min(v, 100))})
         else:
-            mpv.set("volume", v)
+            with _pause_lock:
+                fx["base"], fx["sent"] = v, None
+                player_state.save_settings({"volume": round(v)})
+                mpv.set("volume", v)
     elif action == "speed":
         try:
             speed = validate_speed(body.get("value"))
@@ -909,6 +972,8 @@ def _maybe_continue():
     if not _cont_lock.acquire(blocking=False):
         return
     try:
+        if ctx.get("queue_cleared"):
+            return
         recent = [e.get("filename") for e in pl[max(0, pos - 4):pos + 1] if e.get("filename")]
         new = analysis.continue_queue(recent, n=s["autodj_count"], strict=min(float(s.get("sim_strict", .8)), .75),
                                       exclude={e.get("filename") for e in pl}, is_blocked=blocked_artists._isb)

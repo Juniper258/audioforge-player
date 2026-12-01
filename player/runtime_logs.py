@@ -1,6 +1,7 @@
 import logging
 import runpy
 import sys
+import threading
 from functools import lru_cache
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -41,8 +42,28 @@ class LogStream:
         return False
 
 
+def run_owned(port):
+    import uvicorn
+
+    server = uvicorn.Server(uvicorn.Config("server:app", host="127.0.0.1", port=port,
+                                           access_log=False, timeout_graceful_shutdown=4))
+
+    def watch_owner():
+        try:
+            sys.stdin.buffer.read(1)
+        except OSError:
+            pass
+        server.should_exit = True
+
+    threading.Thread(target=watch_owner, daemon=True).start()
+    server.run()
+
+
 if __name__ == "__main__":
     log = LogStream(store.cache_dir() / "logs/player.log")
     sys.stdout = sys.stderr = log
-    sys.argv[0] = "uvicorn"
-    runpy.run_module("uvicorn", run_name="__main__")
+    if sys.argv[1:2] == ["--owned-port"]:
+        run_owned(int(sys.argv[2]))
+    else:
+        sys.argv[0] = "uvicorn"
+        runpy.run_module("uvicorn", run_name="__main__")

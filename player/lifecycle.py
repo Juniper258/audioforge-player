@@ -65,6 +65,7 @@ def _startup():
 
 
 def _shutdown():
+    playback.sleep_inhibition.inhibitor.close()
     downloader_bridge.stop_downloader()
     for tm in list(playlists_api._undo_rm.values()):
         tm.cancel()

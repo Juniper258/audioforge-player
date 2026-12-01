@@ -2,6 +2,8 @@
 <html lang="en" class="theme-app">
 <head>
 <script src="i18n.js"></script>
+<script src="m3u.js"></script>
+<script src="player-controls.js"></script>
 <script src="escape.js"></script>
 <script src="updates.js"></script>
 <script src="folder-settings.js"></script>
@@ -458,6 +460,7 @@ html.desk #dbar{ align-items:center; padding:0 16px; z-index:7; }
 #dbar .dr .icon:hover{ color:#fff; }
 #dbar .dr .icon svg{ width:20px; height:20px; }
 #dbar .dr .icon.on{ color:var(--accent); }
+#vol.phone-volume{ display:block; margin:0 auto 14px; }
 #vol{ width:110px; accent-color:var(--accent); cursor:pointer; }
 html.desk #toast{ bottom:104px; }
 html.desk #pickbar{ bottom:104px; }
@@ -466,6 +469,7 @@ html.desk .dlg .sheet, html.desk #shareDlg .sheet{ border-radius:16px; padding-b
 html:not([data-downloader]) [data-requires-downloader] { display: none !important; }
 
 #musicDiskNotice { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(90vw, 640px); padding: 10px 16px; background: #3c2226; color: #fff; border: 1px solid #a75b60; border-radius: 10px; z-index: 10000; pointer-events: none; }
+[data-skip][hidden], #clearQueue[hidden] { display: none !important; }
 </style>
 <style id="themecss">
 @property --songc {
@@ -2479,7 +2483,7 @@ html.desk #topNotices { left: auto; width: 380px; }
 </section>
 
 <section class="view" id="lib">
-  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b></button><h1 data-i18n>Listen</h1><button class="icon" id="libAdd" aria-label="Create"><svg class="li" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button class="icon" id="dlBtn" data-requires-downloader aria-label="Download songs"><svg class="li" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></button><a class="chip" href="./" data-i18n>Control the PC</a></div>
+  <div class="top"><button class="icon setBtn" aria-label="Menu"><b class="ini"></b></button><h1 data-i18n>Listen</h1><button class="icon" id="m3uImport"></button><button class="icon" id="libAdd" aria-label="Create"><svg class="li" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button class="icon" id="dlBtn" data-requires-downloader aria-label="Download songs"><svg class="li" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></button><a class="chip" href="./" data-i18n>Control the PC</a></div>
   <div class="search"><svg class="li" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" id="search" placeholder="Search songs, playlists, albums" autocomplete="off"></div>
   <div class="tabs" id="libTabs">
     <button data-tab="playlists" data-i18n>Playlists</button><button data-tab="albums" data-i18n>Albums</button><button data-tab="artists" data-i18n>Artists</button><button data-tab="genres" data-i18n>Genres</button><button data-tab="songs" data-i18n>Songs</button>
@@ -2489,7 +2493,7 @@ html.desk #topNotices { left: auto; width: 380px; }
 </section>
 
 <section class="view" id="list" hidden>
-  <div class="top ltop"><button class="icon" data-back aria-label="Back"><svg class="li" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="search lfind" id="listFind" hidden><svg class="li" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" id="listFilter" placeholder="Search in this list" autocomplete="off" enterkeyhint="search"></div><span class="sp"></span><button class="heart" id="listFav" hidden aria-label="Favorite albums"></button><button class="icon" id="listShare" hidden aria-label="Share album"><svg class="li" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 21H4"/></svg></button><button class="icon" id="listEdit" hidden aria-label="Edit playlist"><svg class="li" viewBox="0 0 24 24"><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L4 16v4h4z"/><path d="m14.5 5.5 4 4"/></svg></button></div>
+  <div class="top ltop"><button class="icon" data-back aria-label="Back"><svg class="li" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="search lfind" id="listFind" hidden><svg class="li" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" id="listFilter" placeholder="Search in this list" autocomplete="off" enterkeyhint="search"></div><span class="sp"></span><button class="heart" id="listFav" hidden aria-label="Favorite albums"></button><button class="icon" id="listShare" hidden aria-label="Share album"><svg class="li" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 21H4"/></svg></button><button class="icon" id="m3uExport" hidden></button><button class="icon" id="listEdit" hidden aria-label="Edit playlist"><svg class="li" viewBox="0 0 24 24"><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L4 16v4h4z"/><path d="m14.5 5.5 4 4"/></svg></button></div>
   <div class="lhero2" id="listHero" hidden><img id="listCover" alt=""></div>
   <div class="lmeta"><h1 id="listName"></h1><div class="lhk" id="listKind" hidden></div></div>
   <div class="lhead"><span class="grow" id="listInfo"></span><button class="tog" id="listAdd" aria-label="Add to playlist…"><svg class="li" viewBox="0 0 24 24"><path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/></svg></button><button class="tog" id="shufAll" aria-label="Shuffle"><svg class="li" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg></button><button class="bigplay" id="playAll" aria-label="Play"><svg class="ic-play li luf" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg><svg class="ic-pause li luf" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg></button></div>
@@ -2627,8 +2631,8 @@ html.desk #topNotices { left: auto; width: 380px; }
   <div class="controls">
     <button class="tog" id="shuf" aria-label="Shuffle"><svg class="li" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg></button>
     <button class="rbtn" id="prev" aria-label="Previous"><svg class="li luf" viewBox="0 0 24 24"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></svg></button>
-    <button class="play" id="pp" aria-label="Play"><svg class="ic-play li luf" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg><svg class="ic-pause li luf" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg></button>
-    <button class="rbtn" id="next" aria-label="Next"><svg class="li luf" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg></button>
+    <button class="icon" id="skipBack" data-skip hidden></button><button class="play" id="pp" aria-label="Play"><svg class="ic-play li luf" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg><svg class="ic-pause li luf" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg></button>
+    <button class="icon" id="skipForward" data-skip hidden></button><button class="rbtn" id="next" aria-label="Next"><svg class="li luf" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg></button>
     <button class="tog" id="rep" aria-label="Repeat"><svg class="li" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
   </div>
   <div class="nowbar">
@@ -2647,7 +2651,7 @@ html.desk #topNotices { left: auto; width: 380px; }
 </section>
 
 <section class="view" id="que" hidden>
-  <div class="top"><button class="icon" data-back aria-label="Back"><svg class="li" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><h1 data-i18n>Queue</h1></div>
+  <div class="top"><button class="icon" data-back aria-label="Back"><svg class="li" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><h1 data-i18n>Queue</h1><button class="icon" id="clearQueue"></button></div>
   <div id="queBody"></div>
 </section>
 
@@ -2681,6 +2685,23 @@ applyI18n();
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
   var au = $("#au");
+  const controls = AudioForgeControls, changeZoom = controls.zoom();
+  const skip = direction => {
+    if (!cur()) return;
+    const at = S.pending ?? songT();
+    seek(Math.max(0, Math.min(songD() || cur().duration || Infinity, at + direction * (pcSet.data?.skip_seconds ?? 10))), false);
+  };
+  controls.button($("#skipBack"), "back", t("Skip backward"), () => skip(-1));
+  controls.button($("#skipForward"), "forward", t("Skip forward"), () => skip(1));
+  controls.button($("#clearQueue"), "clear", t("Clear queue"), () => {
+    const track = cur();
+    if (S.order.length <= (track ? 1 : 0) || !confirm(t("Clear the queue and keep the current track?"))) return;
+    S.queue = track ? [track] : [];
+    S.order = track ? [0] : [];
+    S.pos = track ? 0 : -1;
+    if (track) save(); else store.set("af_listen", null);
+    renderQueue();
+  });
   var phoneSpeedBtn = $("#phoneSpeedBtn"), speedPanel = null;
   function fmtSpeed(v) { return (+v).toFixed(2).replace(/\.?0+$/, "") + "×"; }
   function paintPhoneSpeed() {
@@ -3027,6 +3048,7 @@ applyI18n();
     openKey = "list:" + qs;
     var m = /type=playlist&id=(\d+)/.exec(qs); listCtx = { pid: m ? +m[1] : null };
     if (listCtx.pid && lib.home) { var pp = lib.home.playlists.filter(function (x) { return x.id === listCtx.pid; })[0]; if (pp) { listCtx.cover = pp.cover || listCtx.cover; listCtx.descr = pp.descr || ""; } }
+    $("#m3uExport").hidden = !listCtx.pid;
     $("#listEdit").hidden = !listCtx.pid;
     var am = /type=album&name=([^&]*)&artist=([^&]*)/.exec(qs);
     listCtx.album = am ? { name: decodeURIComponent(am[1]), artist: decodeURIComponent(am[2]) } : null;
@@ -3052,7 +3074,7 @@ applyI18n();
   function openListRows(name, rows) {
     remember("list", openListRows, [name, rows]);
     openKey = "rows:" + name;
-    listCtx = {}; $("#listEdit").hidden = true; $("#listFav").hidden = true; $("#listShare").hidden = true;
+    listCtx = {}; $("#m3uExport").hidden = true; $("#listEdit").hidden = true; $("#listFav").hidden = true; $("#listShare").hidden = true;
     listName = name; $("#listName").textContent = name; show("list"); fillList(rows);
   }
   function fillList(rows) {
@@ -3203,6 +3225,7 @@ applyI18n();
     load(true); show("now");
   }
   function load(autoplay, at, fresh, cont) {
+    pauseFade.cancel();
     plog("load", { a: !!autoplay, at: at || 0 });
     resetRecovery();
     if (S.soft) S.soft = null;
@@ -3477,7 +3500,21 @@ applyI18n();
     });
     setInterval(function () { if (s2on() && !document.hidden && !au.paused) s2poll(); }, 2000);
   }
-  function userPause() { resetRecovery(); if (IOS && cur() && !au.paused && !S.soft) softPause(); else { S.want = false; au.pause(); } }
+  const pauseFade = controls.fade(au, () => VP * VP * VP);
+  let fadeResume = false;
+  function fadeEnabled() { return pcSet.data?.pause_fade !== false && !pcSet.data?.bitperfect; }
+  function userPause() {
+    resetRecovery();
+    const src = au.src;
+    S.want = false;
+    const finish = () => {
+      if (S.want || au.src !== src) return;
+      if (IOS && cur() && !au.paused && !S.soft) softPause();
+      else au.pause();
+    };
+    if (fadeEnabled() && !au.paused && !au.muted) pauseFade.ramp(0, finish);
+    else finish();
+  }
   function songT() { return S.soft ? S.soft.pos : au.currentTime; }
   function songD() { return S.soft ? (cur() && cur().duration) || 0 : au.duration; }
   function softPause() {
@@ -3503,7 +3540,13 @@ applyI18n();
   }
   function playAudio() {
     var src = au.src, version = recovery.version;
-    au.play().then(applyPending).catch(function (e) {
+    const fadeIn = fadeResume && fadeEnabled() && !au.muted && VP > 0 && pauseFade.prepare();
+    fadeResume = false;
+    au.play().then(function () {
+      applyPending();
+      if (fadeIn && src === au.src && !au.paused) pauseFade.ramp(VP * VP * VP);
+    }).catch(function (e) {
+      if (fadeIn && src === au.src) pauseFade.cancel();
       plog("play-rejected", { n: e && e.name });
       if (au.src === src && version === recovery.version && e.name !== "NotAllowedError" && e.name !== "AbortError") recoverAudioError();
     });
@@ -3707,10 +3750,28 @@ applyI18n();
       r.classList.toggle("on", on);
       if (on && !eq) a.insertAdjacentHTML("afterbegin", EQ); else if (!on && eq) eq.remove();
     });
-    if ("mediaSession" in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: tk.title, artist: tk.artist, album: tk.album || "",
-        artwork: tk.cover ? [{ src: new URL(cov(tk.cover, 4), location.href).href, sizes: "1280x1280", type: "image/jpeg" }] : [] });
-    }
+    if ("mediaSession" in navigator) setSessionMetadata(tk);
+  }
+  var artworkFor = null;
+  function setSessionMetadata(tk) {
+    var info = { title: tk.title, artist: tk.artist, album: tk.album || "" };
+    navigator.mediaSession.metadata = new MediaMetadata(Object.assign({ artwork: [] }, info));
+    artworkFor = tk.id;
+    if (!tk.cover) return;
+    fetch(cov(tk.cover, 3)).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.blob();
+    }).then(function (blob) {
+      return new Promise(function (done, fail) {
+        var reader = new FileReader();
+        reader.onload = function () { done(reader.result); };
+        reader.onerror = fail;
+        reader.readAsDataURL(blob);
+      });
+    }).then(function (data) {
+      if (artworkFor !== tk.id) return;
+      navigator.mediaSession.metadata = new MediaMetadata(Object.assign({ artwork: [{ src: data, sizes: "640x640", type: "image/jpeg" }] }, info));
+    }).catch(function () {});
   }
   function fadeImg(sel, src) {
     var im = $(sel); if (im.getAttribute("src") === src) return;
@@ -3718,7 +3779,13 @@ applyI18n();
     im.src = src;
   }
   function isPaused() { return au.paused || !!S.soft; }
+  const wakeSystem = controls.systemWakeLock(navigator.wakeLock);
+  function syncWake() { wakeSystem(pcSet.data?.prevent_sleep !== false && !isPaused() && !au.ended && au.readyState >= 2); }
+  ["playing", "pause", "ended", "emptied"].forEach(event => au.addEventListener(event, syncWake));
+  document.addEventListener("visibilitychange", syncWake);
+  window.addEventListener("pagehide", () => wakeSystem(false));
   function paintPP() {
+    if (S.soft) wakeSystem(false);
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = isPaused() ? "paused" : "playing";
     $("#now").classList.toggle("paused", isPaused());
     ["#pp", "#miniPP"].forEach(function (k) { $(k).classList.toggle("playing", !isPaused()); $(k).setAttribute("aria-label", isPaused() ? t("Play") : t("Pause")); });
@@ -3765,7 +3832,7 @@ applyI18n();
     if (!cur()) return;
     if (Date.now() - lastToggle < 700) { plog("toggle-dup"); return; }
     lastToggle = Date.now();
-    if (S.soft) { softResume(); return; }
+    if (S.soft) { fadeResume = true; softResume(); return; }
     if (!au.paused) { userPause(); return; }
     resume();
   }
@@ -3773,7 +3840,7 @@ applyI18n();
     if (!cur()) return;
     musicVideo.close();
     var t0 = S.pending != null ? S.pending : au.currentTime;
-    S.want = true; plog("resume");
+    S.want = true; fadeResume = true; plog("resume");
     if (au.error) { retryAudio("error"); return; }
     if (STREAM && !s2on()) { load(true, t0); return; }
     if (au.ended && s2on()) { s2ended(); return; }
@@ -4135,6 +4202,16 @@ applyI18n();
   });
   document.addEventListener("click", function (ev) { if (Date.now() - lpFired < 700 && ev.target.closest(".row")) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 
+  const m3uUi = AudioForgeM3u.attach({
+    api, base: "api/l/playlists", t, notify: toast,
+    refresh: async function (pid) {
+      lib.home = await api("api/library");
+      const playlist = lib.home.playlists.find(item => item.id === pid);
+      openList(playlist?.name || t("Playlist"), "type=playlist&id=" + pid);
+    }
+  });
+  m3uUi.button($("#m3uImport"), "import").onclick = () => m3uUi.pick();
+  m3uUi.button($("#m3uExport"), "export").onclick = () => m3uUi.download(listCtx.pid);
   var PL = { pid: null, image: null, reset: false };
   function openPlDlg(p) {
     PL = { pid: p ? p.id : null, image: null, reset: false };
@@ -4881,6 +4958,34 @@ applyI18n();
   };
   $("#cardClose").onclick = function () { $("#cardDlg").hidden = true; };
 
+  function volIc() {
+      var v = au.muted ? 0 : VP;
+      $("#volIc").setAttribute("d", v === 0 ? "M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"
+        : v < .5 ? "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4z"
+        : "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z");
+      $("#vol").value = au.muted ? 0 : VP; $("#vol").title = Math.round((au.muted ? 0 : VP) * 100) + " %";
+  }
+  if (!DESK) {
+    const volume = $("#vol");
+    volume.classList.add("phone-volume");
+    $("#now .controls").after(volume);
+  }
+  var VP = store.get("af_volp"); if (VP == null) { var old = store.get("af_vol"); VP = old == null ? 0.6 : Math.cbrt(old); }
+  function setVol(p) {
+    VP = Math.max(0, Math.min(1, p));
+    au.muted = false;
+    if (!pauseFade.active()) au.volume = VP * VP * VP;
+    store.set("af_volp", VP); volIc();
+  }
+  au.volume = VP * VP * VP;
+  volIc();
+  $("#vol").step = "0.005";
+  $("#vol").oninput = function () { setVol(+this.value); };
+  $("#vol").addEventListener("wheel", function (e) {
+    if (!e.deltaY) return;
+    e.preventDefault();
+    setVol((au.muted ? 0 : VP) - Math.sign(e.deltaY) * (pcSet.data?.volume_step ?? 5) / 100);
+  }, { passive: false });
   if (DESK) {
     $("#lib h1").textContent = t("Your Library");
     var dL = $("#dLeft"), dM = $("#dMid"), dR = $("#dRight"), dP = $("#dProg");
@@ -4895,21 +5000,7 @@ applyI18n();
       if ($("#now").hidden) show("now");
       else goBack(true);
     };
-    var VP = store.get("af_volp"); if (VP == null) { var old = store.get("af_vol"); VP = old == null ? 0.6 : Math.cbrt(old); }
-    var setVol = function (p) { VP = Math.max(0, Math.min(1, p)); au.muted = false; au.volume = VP * VP * VP; store.set("af_volp", VP); volIc(); };
-    au.volume = VP * VP * VP;
-    var volIc = function () {
-      var v = au.muted ? 0 : VP;
-      $("#volIc").setAttribute("d", v === 0 ? "M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"
-        : v < .5 ? "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4z"
-        : "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z");
-      $("#vol").value = au.muted ? 0 : VP; $("#vol").title = Math.round((au.muted ? 0 : VP) * 100) + " %";
-    };
-    $("#vol").step = "0.005";
-    $("#vol").oninput = function () { setVol(+this.value); };
     $("#muteBtn").onclick = function () { au.muted = !au.muted; volIc(); };
-    ["#vol", "#muteBtn"].forEach(function (k) { $(k).addEventListener("wheel", function (e) { e.preventDefault(); setVol(VP - Math.sign(e.deltaY) * 0.02); }, { passive: false }); });
-    volIc();
     var root = document.documentElement.style;
     var SBW = store.get("af_sbw"), NOWC = store.get("af_nowc");
     if (SBW) root.setProperty("--sbw", SBW + "px");
@@ -4940,12 +5031,11 @@ applyI18n();
       root.setProperty("--nowc", NOWC + "%"); pvSync(true);
     }, function (reset) { if (reset) { NOWC = null; root.removeProperty("--nowc"); } store.set("af_nowc", NOWC); });
     document.addEventListener("keydown", function (e) {
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || document.querySelector(".dlg:not([hidden]), #cardDlg:not([hidden])")) return;
+      if (e.defaultPrevented || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || document.querySelector(".dlg:not([hidden]), #cardDlg:not([hidden])")) return;
       var k = e.key;
       if (k === " ") { e.preventDefault(); toggle(); }
       else if ((e.ctrlKey || e.metaKey) && k === "ArrowRight") { e.preventDefault(); $("#next").click(); }
       else if ((e.ctrlKey || e.metaKey) && k === "ArrowLeft") { e.preventDefault(); $("#prev").click(); }
-      else if (k === "ArrowRight" || k === "ArrowLeft") { e.preventDefault(); seek(Math.max(0, au.currentTime + (k === "ArrowRight" ? 5 : -5)), true); }
       else if (k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); setVol(VP + (k === "ArrowUp" ? .03 : -.03)); }
       else if (k.toLowerCase() === "m") { au.muted = !au.muted; volIc(); }
       else if (k.toLowerCase() === "l" && cur()) show($("#lyr").hidden ? "lyr" : "now");
@@ -4977,10 +5067,65 @@ applyI18n();
   var DL_NAMES = { superflac: "SuperFLAC", tidal: "Tidal", youtube: "YouTube" };
   var EQ_HZ = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
   var pcSet = { data: null, failed: false };
+  const motionActions = {
+    seek_back: () => skip(-1), seek_forward: () => skip(1),
+    zoom_in: () => changeZoom(1), zoom_out: () => changeZoom(-1), zoom_reset: () => changeZoom(0)
+  };
+  const motionDefaults = {
+    seek_back: "ArrowLeft", seek_forward: "ArrowRight",
+    zoom_in: "Ctrl+Equal", zoom_out: "Ctrl+Minus", zoom_reset: "Ctrl+Digit0"
+  };
+  document.addEventListener("keydown", e => {
+    if (e.defaultPrevented || e.isComposing || e.target.matches("input,textarea,select") ||
+        e.target.isContentEditable || document.querySelector(".dlg:not([hidden]), dialog[open]")) return;
+    if (e.target.closest("[data-capture]")) return;
+    const bindings = pcSet.data?.shortcuts ?? motionDefaults;
+    const action = Object.keys(motionActions).find(key => bindings[key] === controls.code(e));
+    if (!action) return;
+    e.preventDefault();
+    if (!e.repeat || action.startsWith("seek_")) motionActions[action]();
+  }, true);
+  function paintSkipButtons() {
+    document.querySelectorAll("[data-skip]").forEach(button => { button.hidden = !pcSet.data?.show_skip_buttons; });
+  }
+  function renderMotionShortcuts() {
+    const rows = $("#motionShortcuts");
+    if (!rows) return;
+    const bindings = pcSet.data.shortcuts || motionDefaults;
+    for (const [action, label] of Object.entries(controls.labels)) {
+      const row = document.createElement("div"), name = document.createElement("span"), button = document.createElement("button");
+      row.className = "set-row";
+      button.className = "set-pill";
+      name.textContent = t(label);
+      const reset = () => { delete button.dataset.capture; button.textContent = bindings[action] || t("Unassigned"); };
+      reset();
+      button.onclick = () => { button.dataset.capture = "1"; button.textContent = t("Press a shortcut (Backspace clears it)"); };
+      button.onblur = reset;
+      button.onkeydown = async e => {
+        if (!button.dataset.capture || e.key === "Tab") return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "Escape") return button.blur();
+        if (e.repeat || ["Control", "Alt", "Shift", "Meta", "AltGraph"].includes(e.key)) return;
+        try {
+          const result = await api("api/l/settings", { shortcuts: { ...bindings, [action]: e.key === "Backspace" ? null : controls.code(e) } }, "PUT");
+          pcSet.data = result;
+          renderSet(false);
+        } catch (_) {
+          toast(t("That shortcut is already in use"));
+          reset();
+        }
+      };
+      row.append(name, button);
+      rows.append(row);
+    }
+  }
   function downloaderAvailable() { return pcSet.data && pcSet.data.downloader_available === true; }
   function loadPcSet() {
     api("api/l/settings").then(function (d) { pcSet.data = d; pcSet.failed = false; }, function () { pcSet.failed = true; }).then(function () {
       syncMusicVideo();
+      paintSkipButtons();
+      syncWake();
       if (pcSet.data) applyLook();
       document.documentElement.toggleAttribute("data-downloader", downloaderAvailable());
       if (downloaderAvailable() && !DL.svcs) loadDlServices();
@@ -4989,6 +5134,8 @@ applyI18n();
   }
   function putPcSet(patch) {
     Object.assign(pcSet.data, patch);
+    if ("show_skip_buttons" in patch) paintSkipButtons();
+    if ("prevent_sleep" in patch) syncWake();
     if ("music_videos" in patch) syncMusicVideo();
     return api("api/l/settings", patch, "PUT").catch(function (e) { toast(e.message); loadPcSet(); });
   }
@@ -5032,6 +5179,12 @@ applyI18n();
         get: function () { return window.LANG; }, set: function (v) { try { localStorage.setItem("af_lang", v); } catch (e) {} (pcSet.data ? putPcSet({ lang: v }) : Promise.resolve()).then(function () { location.reload(); }); } }
     ] },
     { id: "play", icon: "play", title: "Playback", items: [
+      pcTog("pause_fade", "Fade on pause and resume"),
+      pcTog("show_skip_buttons", "Show skip buttons"),
+      pcRange("skip_seconds", "Skip interval (seconds)", "", 1, 120, 1, "1", "120"),
+      pcRange("volume_step", "Volume wheel step (%)", "", 1, 25, 1, "1", "25", "%"),
+      { type: "head", label: "Keyboard shortcuts" },
+      { type: "html", pc: true, html: () => '<div id="motionShortcuts"></div>' },
       { type: "tog", k: "shuf", label: "Shuffle", desc: "Plays the queue in random order.", get: function () { return S.shuffle; }, set: function (v) { if (v !== S.shuffle) $("#shuf").click(); } },
       { type: "tog", k: "rep", label: "Repeat", desc: "Starts the queue again when it ends.", get: function () { return S.repeat; }, set: function (v) { if (v !== S.repeat) $("#rep").click(); } },
       { ...pcTog("music_videos", "Show music videos"), musicVideo: true },
@@ -5067,6 +5220,9 @@ applyI18n();
       { type: "note", pc: true, label: "Last.fm and ListenBrainz", text: "Manage Last.fm and ListenBrainz in the PC player settings." }
     ] },
     { id: "dev", icon: "dev", title: "Devices", items: [
+      pcTog("prevent_sleep", "Prevent system sleep during playback", "Available on devices that support system wake locks."),
+      pcTog("close_to_tray", "Close to tray", "Applies to the PC player."),
+      pcTog("start_minimized", "Start minimized", "Applies to the PC player."),
       { type: "act", k: "listen", label: "Pass the music between devices", desc: "Send the music to the PC or bring it back to this phone.", act: function () { $("#devBtn").click(); } },
       { type: "act", k: "ctl", label: "Control the PC", desc: "Opens the remote of the PC player.", act: function () { location.href = "./"; } }
     ] },
@@ -5195,6 +5351,7 @@ applyI18n();
       }).join("");
       if (!pcSet.data && !pcSet.failed && pg.items.some(function (it) { return it.pc; })) loadPcSet();
       body.innerHTML = '<div class="' + cls + '">' + h + "</div>";
+      if (pg.id === "play") renderMotionShortcuts();
       if (pg.id === "updates") updateControls.settings(body.firstElementChild);
       if (pg.id === "lyr") mountFolderSettings($("#lyricsFolderControls"));
       if (pg.id === "qual") fillTrackCard();

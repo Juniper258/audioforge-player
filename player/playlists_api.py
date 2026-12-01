@@ -3,13 +3,17 @@ import os
 import threading
 import time
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response
 
 import artist_names
 import blocked_artists
 import covers
 import downloader_bridge
 import library
+import m3u
 import player_state
 import remote_security
 from applications import app, remote_app
@@ -74,6 +78,52 @@ def new_playlist(body: dict):
     with player_state._db_lock, player_state.db:
         cur = player_state.db.execute("INSERT INTO playlists(name, created) VALUES(?,?)", (name, time.time()))
     return {"id": cur.lastrowid, "name": name}
+
+
+@router.post("/api/playlists/import")
+def import_m3u(body: dict):
+    source = body.get("text")
+    filename = body.get("name")
+    path = body.get("path", "")
+    if not isinstance(source, str) or not isinstance(filename, str) or not isinstance(path, str):
+        raise HTTPException(400)
+    name, ext = os.path.splitext(filename.replace("\\", "/").rsplit("/", 1)[-1])
+    if ext.lower() not in (".m3u", ".m3u8") or len(source) > 4_000_000:
+        raise HTTPException(400)
+    tracks = player_state.q("SELECT path, artist, title FROM tracks")
+    matched, missing = m3u.match(source, tracks, path)
+    now = time.time()
+    with player_state._db_lock, player_state.db:
+        pid = player_state.db.execute("INSERT INTO playlists(name, created) VALUES(?,?)",
+                                      (name.strip() or player_state.tr("Playlist"), now)).lastrowid
+        player_state.db.executemany("INSERT INTO playlist_items VALUES(?,?,?,?)",
+                                   [(pid, path, pos, now) for pos, path in enumerate(matched, 1)])
+    return {"id": pid, "matched": len(matched), "missing": missing}
+
+
+@router.get("/api/playlists/{pid}/m3u8")
+def export_m3u(pid: int):
+    playlist = player_state.q("SELECT name FROM playlists WHERE id=?", (pid,))
+    if not playlist:
+        raise HTTPException(404)
+    tracks = player_state.q("""SELECT t.path, t.artist, t.title, t.duration FROM playlist_items i
+                              JOIN tracks t ON t.path=i.path WHERE i.pid=? ORDER BY i.pos""", (pid,))
+    name = quote(playlist[0]["name"].replace("/", "_").replace("\\", "_"), safe="")
+    return Response(m3u.render(tracks), media_type="application/vnd.apple.mpegurl; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}.m3u8",
+                             "Cache-Control": "no-store"})
+
+
+@mobile_router.post("/api/l/playlists/import")
+def l_import_m3u(request: Request, body: dict):
+    remote_security._remote_ok(request)
+    return import_m3u(body)
+
+
+@mobile_router.get("/api/l/playlists/{pid}/m3u8")
+def l_export_m3u(request: Request, pid: int):
+    remote_security._remote_ok(request)
+    return export_m3u(pid)
 
 
 @router.put("/api/playlists/{pid}")

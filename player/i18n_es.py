@@ -1,4 +1,7 @@
 ES: dict[str, str] = {
+    "Import playlist": "Importar lista",
+    "M3U playlists": "Listas M3U",
+    "Download M3U8": "Descargar M3U8",
     "happy": "alegre",
     "sad": "triste",
     "calm": "tranquila",

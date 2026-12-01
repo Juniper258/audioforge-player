@@ -5,8 +5,10 @@ fail=0; T=$(mktemp -d)
 for f in *.py ../player-app; do ../venv/bin/python -m py_compile "$f" 2>"$T/e" || { echo "COMPILE FAIL $f"; head -5 "$T/e"; fail=1; }; done
 ../venv/bin/python -m pytest -q test_libtools.py >"$T/libtools" 2>&1 || { cat "$T/libtools"; fail=1; }
 AF_TEST_REAL=1 timeout 300 ../analyzer-venv/bin/python -m pytest -q -x test_analysis.py >"$T/p" 2>&1 || { echo "test_analysis FAIL"; tail -15 "$T/p"; fail=1; }
-node --check web/i18n.js || fail=1
-for h in index remote; do
+for js in i18n m3u player-controls; do
+  node --check "web/$js.js" || fail=1
+done
+for h in index remote listen; do
   python3 -c "import re,sys;s=open('web/$h.html').read();print('\n'.join(re.findall(r'<script>(.*?)</script>',s,re.S)))" >"$T/$h.js"
   node --check "$T/$h.js" 2>"$T/e" || { echo "JS SYNTAX FAIL web/$h.html (line numbers are of the extracted script)"; head -8 "$T/e"; fail=1; }
 done

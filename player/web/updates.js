@@ -5,9 +5,10 @@ window.AudioForgeInstalledUpdate = function (host, t, restart, text = "AudioForg
   return function (version) {
     host.hidden = !version || version === dismissed;
     if (host.hidden) return;
+    const action = restart ? restart() : null;
     const message = t(text, { version });
-    if (message === rendered) return;
-    rendered = message;
+    if (message + !!action === rendered) return;
+    rendered = message + !!action;
     const status = document.createElement("span");
     status.setAttribute("role", "status");
     status.textContent = message;
@@ -19,7 +20,7 @@ window.AudioForgeInstalledUpdate = function (host, t, restart, text = "AudioForg
       control.onclick = action;
       host.append(" ", control);
     }
-    if (restart) button("Restart", restart);
+    if (action) button("Restart", action);
     button("Close", () => {
       dismissed = version;
       try { localStorage.setItem(dismissKey, version); } catch {}

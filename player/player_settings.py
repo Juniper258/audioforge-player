@@ -7,6 +7,7 @@ SHORTCUT_DEFAULTS = {
     "play": "Space", "next": "Ctrl+ArrowRight", "previous": "Ctrl+ArrowLeft",
     "seek_forward": "ArrowRight", "seek_back": "ArrowLeft", "volume_up": None,
     "volume_down": None, "mute": None, "queue": "KeyQ", "lyrics": "KeyL",
+    "zoom_in": "Ctrl+Equal", "zoom_out": "Ctrl+Minus", "zoom_reset": "Ctrl+Digit0",
     "fullscreen": "F11", "speed_up": None, "speed_down": None,
 }
 SHORTCUT_KEY = re.compile(
@@ -20,6 +21,13 @@ RESERVED_SHORTCUTS = {"Ctrl+KeyF", "Ctrl+KeyA", "Meta+KeyA", "Ctrl+KeyZ", "Meta+
 
 DEFAULTS = {
     "shortcuts": SHORTCUT_DEFAULTS,
+    "skip_seconds": 10,
+    "volume_step": 5,
+    "show_skip_buttons": False,
+    "pause_fade": True,
+    "prevent_sleep": True,
+    "close_to_tray": True,
+    "start_minimized": False,
     "update_mode": "notify",
     "folders": [],
     "current": "",
@@ -156,8 +164,24 @@ FILTER_SETTINGS = {
 }
 
 
+def _integer(lo, hi=None):
+    def check(value):
+        if type(value) is not int or value < lo or (hi is not None and value > hi):
+            raise ValueError
+        return value
+    return check
+
+
 L_SETTINGS = {
+    "skip_seconds": _integer(1, 120),
+    "volume_step": _integer(1, 25),
+    "show_skip_buttons": _bool,
+    "pause_fade": _bool,
+    "prevent_sleep": _bool,
+    "close_to_tray": _bool,
+    "start_minimized": _bool,
     "changelog_seen": validate_changelog_seen,
+    "shortcuts": lambda value: validate_shortcuts(value),
     **FILTER_SETTINGS,
     "speed": validate_speed,
     "music_videos": _bool,
@@ -179,12 +203,10 @@ def validate_audio_device(value):
     return value
 
 
-def _integer(lo, hi=None):
-    def check(value):
-        if type(value) is not int or value < lo or (hi is not None and value > hi):
-            raise ValueError
-        return value
-    return check
+def merge_shortcuts(bindings):
+    defaults = {key: None if key.startswith("zoom_") and value in bindings.values() else value
+                for key, value in SHORTCUT_DEFAULTS.items()}
+    return defaults | bindings
 
 
 def validate_shortcuts(value):
@@ -202,6 +224,13 @@ def validate_shortcuts(value):
 
 
 RELEASE_SETTINGS = {
+    "skip_seconds": _integer(1, 120),
+    "volume_step": _integer(1, 25),
+    "show_skip_buttons": _bool,
+    "pause_fade": _bool,
+    "prevent_sleep": _bool,
+    "close_to_tray": _bool,
+    "start_minimized": _bool,
     "changelog_seen": validate_changelog_seen,
     **FILTER_SETTINGS,
     "shortcuts": validate_shortcuts,

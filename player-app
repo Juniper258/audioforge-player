@@ -28,6 +28,7 @@ else:
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "player"))
 import store
+from player_settings import DEFAULTS
 import update_launcher
 from i18n_es import ES  # noqa: E402
 URL = "http://localhost:47661/"
@@ -251,6 +252,69 @@ def main():
 
     ucm.connect("script-message-received::picker", pick)
 
+    def pick_m3u(*_):
+        from m3u import read_file
+
+        if (web.get_uri() or "").split("#", 1)[0] != URL:
+            return
+        dlg = Gtk.FileChooserNative.new(tr("Import playlist"), win, Gtk.FileChooserAction.OPEN, tr("Choose"), tr("Cancel"))
+        formats = Gtk.FileFilter()
+        formats.set_name(tr("M3U playlists"))
+        formats.add_pattern("*.[mM]3[uU]")
+        formats.add_pattern("*.[mM]3[uU]8")
+        dlg.add_filter(formats)
+        path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.ACCEPT else ""
+        dlg.destroy()
+        if not path:
+            return
+        try:
+            payload = read_file(Path(path))
+        except (OSError, ValueError):
+            payload = {}
+        web.evaluate_javascript(f"window.onM3uPicked?.({json.dumps(payload)})", -1, None, None, None, None)
+
+    def capture_m3u_drop(_web, _context, _x, _y, selection, _info, _time):
+        from urllib.parse import unquote, urlsplit
+
+        if (web.get_uri() or "").split("#", 1)[0] != URL:
+            return
+        paths = {}
+        for uri in selection.get_uris() or []:
+            url = urlsplit(uri)
+            if url.scheme == "file" and url.netloc in ("", "localhost"):
+                path = Path(unquote(url.path))
+                if path.suffix.lower() in (".m3u", ".m3u8"):
+                    paths[path.name] = str(path)
+        if paths:
+            web.evaluate_javascript(f"window.setM3uDropPaths?.({json.dumps(paths)})", -1, None, None, None, None, None)
+
+    def download_started(_context, download):
+        import re
+
+        uri = download.get_request().get_uri()
+        if not re.fullmatch(re.escape(URL) + r"api/playlists/\d+/m3u8", uri):
+            return
+
+        def destination(download, name):
+            dlg = Gtk.FileChooserNative.new(tr("Download M3U8"), win, Gtk.FileChooserAction.SAVE, tr("Save"), tr("Cancel"))
+            dlg.set_current_name(name)
+            dlg.set_do_overwrite_confirmation(True)
+            path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.ACCEPT else ""
+            dlg.destroy()
+            if path:
+                download.set_allow_overwrite(True)
+                download.set_destination(Path(path).as_uri())
+            else:
+                download.cancel()
+            return True
+
+        download.connect("decide-destination", destination)
+
+    ucm.register_script_message_handler("m3uPicker")
+    ucm.connect("script-message-received::m3uPicker", pick_m3u)
+    web_context.connect("download-started", download_started)
+    web.connect("drag-data-received", capture_m3u_drop)
+
     ucm.register_script_message_handler("mini")
     saved = {}
 
@@ -316,7 +380,7 @@ def main():
     if proc:
         ucm.register_script_message_handler("restartPlayer")
         ucm.connect("script-message-received::restartPlayer",
-                    lambda *_: restart_app() if web.get_uri() == URL else None)
+                    lambda *_: restart_app() if (web.get_uri() or "").split("#", 1)[0] == URL else None)
 
     web.connect("create", open_external)
     win.add(web); web.load_uri(URL)
@@ -338,9 +402,16 @@ def main():
         ucm.register_script_message_handler("mediaState")
         ucm.connect("script-message-received::mediaState",
                     lambda _manager, msg: media.update(json.loads(msg.get_js_value().to_string()))
-                    if web.get_uri() == URL else None)
+                    if (web.get_uri() or "").split("#", 1)[0] == URL else None)
 
-    win.connect("delete-event", lambda *_: win.hide() or True)
+    def closing(*_):
+        if store.read_settings(store.data_dir(), DEFAULTS)["close_to_tray"]:
+            win.hide()
+        else:
+            Gtk.main_quit()
+        return True
+
+    win.connect("delete-event", closing)
     menu = Gtk.Menu()
     for label, fn in ((tr("Show AudioForge Player"), show), (None, None),
                       (tr("Play / Pause"), lambda *_: control("toggle")),
@@ -360,13 +431,21 @@ def main():
                      lambda conn, _n: conn.register_object("/", node.interfaces[0],
                                                            lambda c, *a: (GLib.idle_add(show), a[-1].return_value(None)), None, None),
                      None, None)
+    if store.read_settings(store.data_dir(), DEFAULTS)["start_minimized"]:
+        win.iconify()
     win.show_all()
     update_launcher.mark_started(TRIAL)
     Gtk.main()
     if media is not None:
         media.close()
+    tray.set_status(AppIndicator.IndicatorStatus.PASSIVE)
     if proc:
-        proc.terminate(); proc.wait(10)
+        proc.terminate()
+        try:
+            proc.wait(10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
     if restart:
         win.hide(); Gio.bus_unown_name(owner); Gio.bus_get_sync(Gio.BusType.SESSION).flush_sync(None)
         os.execv(sys.executable, [sys.executable, os.path.realpath(__file__)] + sys.argv[1:])

@@ -10,7 +10,7 @@ import libtools
 import music_disks
 import platform_compat
 import store
-from player_settings import DEFAULTS
+from player_settings import DEFAULTS, merge_shortcuts
 
 
 HERE = Path(__file__).resolve().parent
@@ -49,7 +49,9 @@ def tr(s: str, **v) -> str:
 
 def settings() -> dict:
     try:
-        return store.read_settings(DATA, DEFAULTS)
+        saved = store.read_settings(DATA, DEFAULTS)
+        saved["shortcuts"] = merge_shortcuts(saved["shortcuts"] if isinstance(saved["shortcuts"], dict) else {})
+        return saved
     except (OSError, ValueError):
         return dict(DEFAULTS)
 

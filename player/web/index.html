@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <script src="i18n.js"></script>
+<script src="m3u.js"></script>
+<script src="player-controls.js"></script>
 <script src="escape.js"></script>
 <script src="updates.js"></script>
 <script src="folder-settings.js"></script>
@@ -698,6 +700,7 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
 .health-actions a{color:var(--text);text-decoration:none}
 
 #musicDiskNotice { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(90vw, 640px); padding: 10px 16px; background: #3c2226; color: #fff; border: 1px solid #a75b60; border-radius: 10px; z-index: 10000; pointer-events: none; }
+[data-skip][hidden], #clearQueue[hidden] { display: none !important; }
 </style>
 <style>html,body{touch-action:pan-x pan-y}</style>
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
@@ -765,7 +768,7 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
 
   <aside class="rpanel" id="right">
     <div class="rhead"><b class="rtitle" id="rtitle"></b><button class="chip act" id="rq" data-i18n>Queue</button><button class="chip" id="rr" data-i18n>Recent</button><button class="chip" id="rl" data-i18n>Lyrics</button>
-      <span style="flex:1"></span><button class="lypill" id="lyfollow2" style="display:none" data-i18n>Follow</button><button class="ibtn lyx" id="lyexp" title="Full-screen lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/></svg></button><button class="ghost ibtn" onclick="toggleRight(false)" title="Close"><svg class="lu" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <span style="flex:1"></span><button class="ibtn" id="clearQueue" hidden></button><button class="lypill" id="lyfollow2" style="display:none" data-i18n>Follow</button><button class="ibtn lyx" id="lyexp" title="Full-screen lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/></svg></button><button class="ghost ibtn" onclick="toggleRight(false)" title="Close"><svg class="lu" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
     <div class="lytbar" id="lytrans2"></div>
     <div class="rbody" id="rbody"></div>
     <div class="grip" id="rgrip" title="Drag to resize · double-click: normal size"></div>
@@ -777,8 +780,8 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
       <div class="btns">
         <button id="bshuf" title="Shuffle the queue"><svg class="lu" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg></button>
         <button id="bprev" title="Previous (Ctrl+←)"><svg class="lu luf" viewBox="0 0 24 24"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></svg></button>
-        <button class="pp" id="bplay" title="Play/pause (Space)"></button>
-        <button id="bnext" title="Next (Ctrl+→)"><svg class="lu luf" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg></button>
+        <button id="skipBack" data-skip hidden></button><button class="pp" id="bplay" title="Play/pause (Space)"></button>
+        <button id="skipForward" data-skip hidden></button><button id="bnext" title="Next (Ctrl+→)"><svg class="lu luf" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg></button>
         <button id="brep" title="Repeat"></button>
       </div>
       <div class="prog"><span id="tcur">0:00</span><div class="slider" id="seek"><canvas id="seekWaveform" width="600" height="25" hidden></canvas><div id="seekProgress" hidden></div><div class="tr"><div class="fl"></div></div><div class="kn"></div></div><span id="tdur">0:00</span></div>
@@ -889,6 +892,10 @@ watchMusicDisks("/api/disks/events", async () => {
   if (wasMissing === curMissing()) return;
   diskIgnored = false;
   route();
+});
+const m3uUi = AudioForgeM3u.attach({
+  api, base: "/api/playlists", t: _t, notify: toast, native: true,
+  refresh: async pid => { await loadPlaylists(); renderSide(); go("playlist", pid); }
 });
 async function loadPlaylists() { PLAYLISTS = await api("/api/playlists"); }
 async function loadLibrary(keepView) {
@@ -1018,7 +1025,7 @@ let libTab = localStorage.getItem("libTab") || "albums";
 function renderSide() {
   document.querySelectorAll("#libchips .chip").forEach(c => c.classList.toggle("act", c.dataset.lib === libTab));
   const fav = T.filter(t => t.fav).length;
-  let h = `<div class="sidesec">${_t("Your playlists")}<select id="plsort" title="${_t("Sort your playlists")}">${LIST_SORTS.map(([v, n]) => `<option value="${v}" ${v === listSort ? "selected" : ""}>${n}</option>`).join("")}</select><button id="newpl" title="${_t("New playlist")}">＋</button></div>` +
+  let h = `<div class="sidesec">${_t("Your playlists")}<select id="plsort" title="${_t("Sort your playlists")}">${LIST_SORTS.map(([v, n]) => `<option value="${v}" ${v === listSort ? "selected" : ""}>${n}</option>`).join("")}</select><button id="m3uImport"></button><button id="newpl" title="${_t("New playlist")}">＋</button></div>` +
     sortedPlaylists().map(pl => `<div class="si" data-playlist="${pl.id}" ${listSort === "custom" ? 'draggable="true"' : ""}>${img(pl.cover)}<div style="min-width:0"><div class="t">${esc(pl.name)}</div><div class="s">${_t("Playlist · {n} songs", { n: pl.n })}</div></div></div>`).join("") +
     `<div class="sidesec">${_t("Library")}</div><div class="si" data-go="favalbums"><div class="ph">${IC.heart}</div><div style="min-width:0"><div class="t">${_t("Favorite albums")}</div><div class="s">${_t("{n} albums", { n: favAlbumKeys.size })}</div></div></div><div class="si" data-go="favorites"><div class="ph">${IC.heart}</div><div style="min-width:0"><div class="t">${_t("Liked songs")}</div><div class="s">${_t("Playlist · {n} songs", { n: fav })}</div></div></div>`;
   if (libTab === "albums") h += sortAlbums(albums, albumSort).slice(0, 300).map(a => `<div class="si" data-album="${esc(a.key)}">${img(a.cover)}<div style="min-width:0"><div class="t">${esc(a.name)}</div><div class="s">${_t("Album")} · ${esc(a.artist)}</div></div></div>`).join("");
@@ -1029,6 +1036,7 @@ function renderSide() {
   document.querySelectorAll("#sidelist .si").forEach(x => { const t = x.querySelector(".t"); if (t) x.title = t.textContent; });
   $("#plsort").onclick = e => e.stopPropagation();
   $("#plsort").onchange = e => { listSort = e.target.value; try { localStorage.setItem("listSort", listSort); } catch {} renderSide(); plSync(); };
+  m3uUi.button($("#m3uImport"), "import").onclick = () => m3uUi.pick();
   $("#newpl").onclick = async e => { e.stopPropagation(); const n = await ask(_t("New playlist"), _t("Playlist name")); if (n === null) return; const r = await api("/api/playlists", { name: n }); await loadPlaylists(); renderSide(); go("playlist", r.id); };
 }
 const SIDE_MINI = 76, lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -1471,7 +1479,7 @@ async function vPlaylist(pid) {
   else if (sort !== "custom") ids = sortedIds(ids, sort);
   const hidden = pl.ids.length - vis.length;
   $("#view").innerHTML = listPage(pl.name, _t("Playlist"), ids, `${pl.descr ? `<div class="pdesc">${esc(pl.descr)}</div>` : ""}${_t("{n} songs", { n: ids.length })} · ${durTxt(ids.reduce((x, i) => x + ((byId.get(i) || {}).duration || 0), 0))}${hidden ? ` · ${_t("{n} hidden", { n: hidden })}` : ""}${sort === "custom" ? "" : ` · ${_t("sorted by {by}", { by: PL_SORTS.find(x => x[0] === sort)[1].toLowerCase() })}`}`, cov) +
-    `<div class="pacts" style="margin-top:-6px"><button class="secbtn" id="plren">${_t("Rename")}</button><button class="secbtn" id="pldesc">${_t("Description")}</button><button class="secbtn" id="pldel">${_t("Delete playlist")}</button></div>` +
+    `<div class="pacts" style="margin-top:-6px"><button class="secbtn" id="m3uExport"></button><button class="secbtn" id="plren">${_t("Rename")}</button><button class="secbtn" id="pldesc">${_t("Description")}</button><button class="secbtn" id="pldel">${_t("Delete playlist")}</button></div>` +
     (ids.length ? songList(ids, { rm: "playlist", drag: sort === "custom" }) : `<div class="empty">${_t("Empty playlist. Right-click a song → “Add to playlist…”.")}</div>`) + "</div>";
   bindPlayAll(ids);
   addBtn(_t("Export…"), () => exportDialog({ pid: +pid, name: pl.name }), _t("Copy or convert these songs to a folder or a USB drive"));
@@ -1482,6 +1490,7 @@ async function vPlaylist(pid) {
   document.querySelectorAll(".thead [data-sort]").forEach(h => h.onclick = () => { setPlSort(pid, sort === h.dataset.sort ? "custom" : h.dataset.sort); vPlaylist(pid); });
   const hero = document.querySelector(".hero > :first-child");
   if (hero) { hero.style.cursor = "pointer"; hero.title = _t("Change cover"); hero.onclick = () => editCover(pl.name, cov, !!pl.cover, body => api(`/api/playlists/${pid}/cover`, body)); }
+  m3uUi.button($("#m3uExport"), "export").onclick = () => m3uUi.download(pid);
   $("#pldesc").onclick = async () => { const d = await ask(_t("Playlist description"), _t("Description (optional)"), pl.descr || ""); if (d === null) return; await api("/api/playlists/" + pid, { descr: d }, "PUT"); await loadPlaylists(); vPlaylist(pid); };
   $("#plren").onclick = async () => { const n = await ask(_t("Rename playlist"), _t("Name"), pl.name); if (n === null) return; await api("/api/playlists/" + pid, { name: n }, "PUT"); await loadPlaylists(); renderSide(); vPlaylist(pid); };
   $("#pldel").onclick = async () => { if (!confirm(_t("Delete the playlist “{name}”? (the songs aren't deleted)", { name: pl.name }))) return; await api("/api/playlists/" + pid, {}, "DELETE"); await loadPlaylists(); renderSide(); go("home"); };
@@ -1545,6 +1554,11 @@ function vSettings() {
       <label>${_t("Volume normalization")} <select id="srg">
         <option value="off">${_t("Off")}</option><option value="track">${_t("Per song")}</option><option value="album">${_t("Per album")}</option></select>
         <span class="muted" id="sgain" style="font-size:12.5px"></span></label>
+      ${[["pause_fade", "Fade on pause and resume"], ["prevent_sleep", "Prevent system sleep during playback"], ["close_to_tray", "Close to tray"], ["start_minimized", "Start minimized"]].map(([key, label]) =>
+        `<label class="ck"><input type="checkbox" data-desktop-setting="${key}" ${s[key] ? "checked" : ""}> ${_t(label)}</label>`).join("")}
+      <label class="ck"><input type="checkbox" data-desktop-setting="show_skip_buttons" ${s.show_skip_buttons ? "checked" : ""}> ${_t("Show skip buttons")}</label>
+      <label>${_t("Skip interval (seconds)")} <input type="number" min="1" max="120" value="${s.skip_seconds}" data-control-number="skip_seconds"></label>
+      <label>${_t("Volume wheel step (%)")} <input type="number" min="1" max="25" value="${s.volume_step}" data-control-number="volume_step"></label>
       <label class="ck"><input type="checkbox" id="bitp" ${s.bitperfect ? "checked" : ""}> ${_t("Bit-perfect playback")} <span class="muted">${_t("(no equalizer; the player at 100 % and the volume is changed in the system)")}</span></label>
       ${s.music_videos_available ? `<label class="ck"><input type="checkbox" id="sMusicVideo" ${s.music_videos ? "checked" : ""}> ${_t("Show music videos")}</label>` : ""}
       <label class="ck"><input type="checkbox" id="dynamicNormalization" ${s.dynamic_normalization ? "checked" : ""}> ${_t("Dynamic normalization")}</label>
@@ -1602,6 +1616,7 @@ function vSettings() {
       <details class="sgrp" style="opacity:.55"><summary class="muted" style="cursor:pointer;font-size:12px">${_t("More")}</summary><button class="secbtn" id="bmini">${_t("Mini player")}</button></details>
       </div></div>`;
     updateControls.settings($("#desktopUpdateSettings"));
+    updatePlaybackControls(s);
     updateShortcuts(s.shortcuts);
     renderShortcuts();
     document.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => $("#sg-" + b.dataset.sg).scrollIntoView({ behavior: lkOn() ? "smooth" : "auto", block: "start" }));
@@ -1772,6 +1787,21 @@ function drawEq(s) {
   };
   $("#eq").querySelectorAll("input").forEach(r => r.oninput = () => { $("#" + r.id + "v").textContent = (r.value > 0 ? "+" : "") + r.value + " dB"; send(); });
   $("#eqon").onchange = send;
+  document.querySelectorAll("[data-desktop-setting]").forEach(input => {
+    input.onchange = () => api("/api/settings", { [input.dataset.desktopSetting]: input.checked }, "PUT").then(updatePlaybackControls).catch(e => {
+      input.checked = !input.checked; toast(e.message);
+    });
+  });
+  document.querySelectorAll("[data-control-number]").forEach(input => {
+    input.onchange = async () => {
+      const key = input.dataset.controlNumber;
+      if (input.value && input.checkValidity()) {
+        try { updatePlaybackControls(await api("/api/settings", { [key]: +input.value }, "PUT")); }
+        catch (e) { toast(e.message); }
+      }
+      input.value = key === "skip_seconds" ? skipSeconds : volumeStep;
+    };
+  });
   if ($("#bitp")) $("#bitp").onchange = () => api("/api/settings", { bitperfect: $("#bitp").checked }, "PUT").then(() => toast($("#bitp").checked ? _t("Bit-perfect on") : _t("Bit-perfect off")));
   document.querySelectorAll("[data-eqp]").forEach(b => b.onclick = () => { const [pre, bands] = EQ_PRESETS[b.dataset.eqp]; drawEq({ ...s, eq_preamp_db: pre, eq_bands_db: bands }); send(); });
 }
@@ -2201,6 +2231,7 @@ function toggleRight(show, tab) {
 }
 function rMarks() {
   const r = $("#right"), open = !r.classList.contains("hide");
+  $("#clearQueue").hidden = rTab !== "q";
   r.classList.toggle("np", rTab === "np"); r.classList.toggle("ly", rTab === "ly");
   $("#bque").classList.toggle("on", open && rKind(rTab) === "q"); $("#bnpv").classList.toggle("on", open && rTab === "np");
   for (const [b, k] of [["#rq", "q"], ["#rr", "r"], ["#rl", "ly"]]) $(b).classList.toggle("act", rTab === k);
@@ -2567,7 +2598,7 @@ function visSync() {
   } else if (!want) visClose();
 }
 document.addEventListener("visibilitychange", visSync);
-api("/api/settings").then(s => { VIS_ON = s.visualizer !== false; visSync(); updateShortcuts(s.shortcuts); }).catch(() => {});
+api("/api/settings").then(s => { VIS_ON = s.visualizer !== false; visSync(); updatePlaybackControls(s); updateShortcuts(s.shortcuts); }).catch(() => {});
 
 const fmtSpeed = v => (+v).toFixed(2).replace(/\.?0+$/, "") + "×";
 function paintSpeed() {
@@ -2747,7 +2778,7 @@ function dragSlider(sel, onMove, onEnd) {
   const s = $(sel);
   s.addEventListener("pointerdown", e => {
     s.setPointerCapture(e.pointerId);
-    const f = ev => Math.max(0, Math.min(1, (ev.clientX - s.getBoundingClientRect().left) / s.clientWidth));
+    const f = ev => Math.max(0, Math.min(1, (ev.clientX - s.getBoundingClientRect().left) / s.getBoundingClientRect().width));
     onMove(f(e));
     const mv = ev => onMove(f(ev));
     const up = ev => { s.removeEventListener("pointermove", mv); s.removeEventListener("pointerup", up); onEnd(f(ev)); };
@@ -2794,12 +2825,34 @@ $("#bnpv").onclick = () => {
   toggleRight(undefined, "np");
 };
 $("#blyr").onclick = () => lyFsToggle();
+const controls = AudioForgeControls, changeZoom = controls.zoom();
+let skipSeconds = 10, volumeStep = 5;
+function updatePlaybackControls(settings) {
+  skipSeconds = settings.skip_seconds;
+  volumeStep = settings.volume_step;
+  document.querySelectorAll("[data-skip]").forEach(button => { button.hidden = !settings.show_skip_buttons; });
+}
+controls.button($("#skipBack"), "back", _t("Skip backward"), () => shortcutSeek(-skipSeconds));
+controls.button($("#skipForward"), "forward", _t("Skip forward"), () => shortcutSeek(skipSeconds));
+controls.button($("#clearQueue"), "clear", _t("Clear queue"), async () => {
+  if (!confirm(_t("Clear the queue and keep the current track?"))) return;
+  try { await api("/api/queue/clear", {}); lastQueueSig = ""; await poll(); }
+  catch (e) { toast(e.message); }
+});
+$("#vol").addEventListener("wheel", e => {
+  if (!e.deltaY) return;
+  e.preventDefault();
+  shortcutVolume(-Math.sign(e.deltaY) * volumeStep);
+}, { passive: false });
 const shortcutActions = {
   play: ["Play / pause", () => $("#bplay").click()],
   next: ["Next", () => $("#bnext").click()],
   previous: ["Previous", () => $("#bprev").click()],
-  seek_forward: ["Forward 5 seconds", () => shortcutSeek(5)],
-  seek_back: ["Back 5 seconds", () => shortcutSeek(-5)],
+  seek_forward: [controls.labels.seek_forward, () => shortcutSeek(skipSeconds)],
+  seek_back: [controls.labels.seek_back, () => shortcutSeek(-skipSeconds)],
+  zoom_in: [controls.labels.zoom_in, () => changeZoom(1)],
+  zoom_out: [controls.labels.zoom_out, () => changeZoom(-1)],
+  zoom_reset: [controls.labels.zoom_reset, () => changeZoom(0)],
   volume_up: ["Raise volume", () => shortcutVolume(5)],
   volume_down: ["Lower volume", () => shortcutVolume(-5)],
   mute: ["Mute", () => $("#bmute").click()],
@@ -2813,23 +2866,25 @@ const reservedShortcuts = new Set(["Ctrl+KeyF", "Ctrl+KeyA", "Meta+KeyA", "Ctrl+
 let shortcuts = {};
 function shortcutSeek(delta) {
   if (!S.track) return;
-  pos.v = Math.max(0, Math.min(S.duration || pos.v + 5, pos.v + delta));
+  pos.v = Math.max(0, Math.min(S.duration || Infinity, pos.v + delta));
   pos.at = performance.now();
   api("/api/control/seek", { pos: pos.v }).catch(e => toast(e.message));
 }
 function shortcutVolume(delta) {
   const value = Math.max(0, Math.min(100, (+S.volume || 0) + delta));
+  S.volume = value;
+  setSlider("#vol", value / 100);
   api("/api/control/volume", { value }).then(() => poll()).catch(e => toast(e.message));
 }
 function shortcutSpeed(delta) {
   if (!S.bitperfect) setSpeed(Math.max(10, Math.min(40, Math.round((S.speed || 1) * 20) + delta)) / 20);
 }
 function shortcutCode(e) {
-  return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Meta", e.code].filter(Boolean).join("+");
+  return controls.code(e);
 }
 function shortcutLabel(value) {
   if (!value) return _t("Unassigned");
-  const keys = { Space: _t("Space"), ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+  const keys = { Equal: "+", Minus: "−", Space: _t("Space"), ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
   return value.split("+").map(key => keys[key] || key.replace(/^(Key|Digit)/, "")).join(" + ");
 }
 function updateShortcuts(value) {
@@ -4438,9 +4493,13 @@ $("#healthDismiss").onclick = () => {
   try { localStorage.setItem("af_health_dismissed", healthFingerprint); } catch {}
   $("#healthBanner").hidden = true;
 };
-const restartHandler = window.webkit?.messageHandlers?.restartPlayer;
-const showInstalledUpdate = AudioForgeInstalledUpdate($("#installedUpdateNotice"), _t,
-  restartHandler ? () => restartHandler.postMessage("") : null);
+const restartApp = () => {
+  const gtk = window.webkit?.messageHandlers?.restartPlayer;
+  if (gtk) return () => gtk.postMessage("");
+  if (window.pywebview?.api?.restart) return () => window.pywebview.api.restart();
+  return null;
+};
+const showInstalledUpdate = AudioForgeInstalledUpdate($("#installedUpdateNotice"), _t, restartApp);
 const updateControls = AudioForgeUpdates(api, "/api/updates", _t, $("#updateNotice"));
 loadHealth();
 

@@ -2,8 +2,16 @@
 
 ## 1.1.3
 
+- Importa o arrastra listas M3U y M3U8 en el escritorio o en el navegador. Consulta qué pistas se encontraron en tu biblioteca y descarga cualquier lista como archivo M3U8.
+- Evita que el sistema se suspenda durante la reproducción en Linux y Windows. Elige si cerrar la ventana la oculta en la bandeja y si el reproductor se inicia minimizado.
+- Cambia el zoom de la interfaz con Ctrl +, Ctrl − y Ctrl 0. Ajusta el volumen con la rueda del ratón y cambia el paso desde Ajustes.
+- Retrocede o avanza un intervalo configurable con atajos de teclado o con los botones opcionales de reproducción.
+- Aplica un fundido breve al pausar o reanudar en los dispositivos compatibles. La reproducción bit-perfect omite el fundido.
+- Vacía la cola desde su panel y conserva la canción actual.
 - Si falla la actualización en línea de un artista, se conserva la descripción guardada en vez de cambiarla por una vacía, y los artistas sin descripción se vuelven a intentar al día siguiente.
 - El reproductor se identifica ante MusicBrainz con la página del proyecto, para que limite menos las búsquedas de artistas.
+- El botón Reiniciar del aviso de actualización ya funciona: en Linux se ignoraba cuando la dirección de la página tenía una sección (#home), y en Windows no existía. El mismo arreglo hace que los controles multimedia de Linux vuelvan a recibir la canción actual.
+- La portada sale en la pantalla de bloqueo del iPhone y en el reproductor del sistema: ahora se entrega como imagen incrustada, porque el sistema no podía cargar el enlace protegido de la portada.
 - Al abrir Inicio justo después de arrancar, se espera a los mixes que ya se están calculando en vez de calcularlos dos veces.
 
 ## 1.1.2

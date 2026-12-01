@@ -2,8 +2,16 @@
 
 ## 1.1.3
 
+- Import or drop M3U and M3U8 playlists on the desktop or in the browser. See which entries matched your library and download any playlist as an M3U8 file.
+- Keep the system awake during playback on Linux and Windows. Choose whether closing the window hides it in the tray and whether the player starts minimized.
+- Zoom the interface with Ctrl +, Ctrl −, and Ctrl 0. Adjust the volume with the mouse wheel and configure the step in Settings.
+- Jump backward or forward by a configurable interval with keyboard shortcuts or optional playback buttons.
+- Fade briefly when pausing or resuming on supported devices. Bit-perfect playback bypasses the fade.
+- Clear the queue from its panel while keeping the current song.
 - Keep the saved artist description when an online refresh fails instead of replacing it with an empty one, and retry artists without a description the next day.
 - Identify the player to MusicBrainz with its project page so artist lookups are rate-limited less often.
+- Make the Restart button of the update notice work: on Linux it was ignored whenever the page address had a section (#home), and on Windows it did not exist. The same fix lets the Linux media controls receive track updates again.
+- Show the cover on the iPhone lock screen and in the system player: the artwork is now handed over as an embedded image, because the system could not load the protected cover link.
 - Wait for the startup mix build instead of building the mixes twice when Home opens right after launching.
 
 ## 1.1.2

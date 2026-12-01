@@ -60,7 +60,17 @@ def _escape_js():
     return _folder_settings_asset("escape.js", "text/javascript")
 
 
+def _player_controls_js():
+    return _folder_settings_asset("player-controls.js", "text/javascript")
+
+
+def _m3u_js():
+    return _folder_settings_asset("m3u.js", "text/javascript")
+
+
 for asset_router in (router, mobile_router):
+    asset_router.get("/player-controls.js")(_player_controls_js)
+    asset_router.get("/m3u.js")(_m3u_js)
     asset_router.get("/escape.js")(_escape_js)
     asset_router.get("/changelog.js")(_changelog_js)
     asset_router.get("/changelog.css")(_changelog_css)
