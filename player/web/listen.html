@@ -2596,7 +2596,6 @@ html.desk #topNotices { left: auto; width: 380px; }
   <button class="mi red" id="plNoPic" hidden><svg class="li" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span data-i18n>Remove photo</span></button>
   <input type="search" id="plName" placeholder="Playlist name" autocomplete="off" style="margin:12px 0 8px">
   <textarea id="plDescr" rows="2" maxlength="300" placeholder="Description (optional)"></textarea>
-  <div class="row2" id="plExport" hidden><button class="pill" id="plM3u8" data-i18n>Save as M3U8</button><button class="pill" id="plM3u" data-i18n>Save as M3U</button></div>
   <div class="row2"><button class="pill" id="plCancel" data-i18n>Cancel</button><button class="pill go" id="plSave"></button></div>
 </div></div>
 
@@ -2618,6 +2617,8 @@ html.desk #topNotices { left: auto; width: 380px; }
     <button class="opt" id="shCopy" data-requires-downloader data-i18n>Copy link</button>
     <button class="opt" id="shOwn" data-i18n>Short link for paired devices</button>
     <button class="opt" id="shStory" data-i18n>Share to stories (image)</button>
+    <button class="opt" id="shM3u8" hidden data-i18n>Save as M3U8</button>
+    <button class="opt" id="shM3u" hidden data-i18n>Save as M3U</button>
     <button class="opt muted2" id="shClose" data-i18n>Cancel</button>
   </div>
 </div>
@@ -4221,7 +4222,6 @@ applyI18n();
     $("#plImg").hidden = !(p && p.cover); $("#plPicTxt").hidden = !!(p && p.cover);
     if (p && p.cover) $("#plImg").src = cov(p.cover, 3);
     $("#plNoPic").hidden = !(p && p.cover);
-    $("#plExport").hidden = !p;
     $("#plFile").value = "";
     $("#plDlg").hidden = false;
     if (!p) setTimeout(function () { $("#plName").focus(); }, 350);
@@ -4363,6 +4363,7 @@ applyI18n();
   function openShare(tk) {
     shareTk = tk;
     $("#shCover").src = cov(tk.cover); $("#shTitle").textContent = tk.title; $("#shArtist").textContent = (tk.isAlbum ? t("Album") + " · " : "") + tk.artist;
+    $("#shM3u8").hidden = $("#shM3u").hidden = !tk.pid;
     $("#shareDlg").hidden = false;
   }
   $("#listShare").onclick = function () {
@@ -4391,6 +4392,8 @@ applyI18n();
     api("api/l/share", req).then(function (r) { copyText(location.origin + r.path); }).catch(function () { toast(t("Could not share")); });
   };
   $("#shStory").onclick = function () { $("#shareDlg").hidden = true; openCard(null, shareTk); };
+  $("#shM3u8").onclick = function () { $("#shareDlg").hidden = true; m3uUi.download(shareTk.pid, "m3u8"); };
+  $("#shM3u").onclick = function () { $("#shareDlg").hidden = true; m3uUi.download(shareTk.pid, "m3u"); };
 
   var COMMA_ARTISTS = ["Tyler, The Creator", "Earth, Wind & Fire", "Black Country, New Road", "Crosby, Stills, Nash & Young",
     "Crosby, Stills & Nash", "Emerson, Lake & Palmer", "Peter, Paul and Mary", "Blood, Sweat & Tears"];

@@ -2,7 +2,7 @@
 
 ## 1.1.3
 
-- Importa listas M3U y M3U8 desde el menú + junto a tus playlists (o soltando el archivo en la ventana) y consulta qué canciones se encontraron en tu biblioteca. Guarda cualquier playlist como M3U8 o M3U desde su menú Exportar.
+- Importa listas M3U y M3U8 desde el menú + junto a tus playlists (o soltando el archivo en la ventana) y consulta qué canciones se encontraron en tu biblioteca. Guarda cualquier playlist como M3U8 o M3U desde su menú Exportar en el PC o desde su menú de compartir en el teléfono.
 - Evita que el sistema se suspenda durante la reproducción en Linux y Windows. Elige si cerrar la ventana la oculta en la bandeja y si el reproductor se inicia minimizado.
 - Cambia el zoom de la interfaz con Ctrl +, Ctrl − y Ctrl 0. Ajusta el volumen con la rueda del ratón y cambia el paso desde Ajustes.
 - Retrocede o avanza un intervalo configurable con atajos de teclado o con los botones opcionales de reproducción.
