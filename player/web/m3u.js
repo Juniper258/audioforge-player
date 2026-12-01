@@ -1,9 +1,5 @@
 (function () {
   const accepts = name => /\.m3u8?$/i.test(name);
-  const icons = {
-    import: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>',
-    export: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/></svg>'
-  };
   function attach({ api, base, t, refresh, notify, native }) {
     const picker = document.createElement("input");
     picker.type = "file";
@@ -82,20 +78,13 @@
         else if (bridge?.pick_m3u) bridge.pick_m3u().then(window.onM3uPicked).catch(() => notify(t("Could not import the playlist")));
         else picker.click();
       },
-      download(id) {
+      download(id, fmt = "m3u8") {
         const link = document.createElement("a");
-        link.href = base + "/" + id + "/m3u8";
+        link.href = base + "/" + id + "/m3u8?fmt=" + fmt;
         link.download = "";
         document.body.append(link);
         link.click();
         link.remove();
-      },
-      button(button, action) {
-        button.innerHTML = icons[action];
-        const label = t(action === "import" ? "Import playlist" : "Download M3U8");
-        button.title = label;
-        button.setAttribute("aria-label", label);
-        return button;
       }
     };
   }

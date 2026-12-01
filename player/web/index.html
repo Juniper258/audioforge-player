@@ -1025,7 +1025,7 @@ let libTab = localStorage.getItem("libTab") || "albums";
 function renderSide() {
   document.querySelectorAll("#libchips .chip").forEach(c => c.classList.toggle("act", c.dataset.lib === libTab));
   const fav = T.filter(t => t.fav).length;
-  let h = `<div class="sidesec">${_t("Your playlists")}<select id="plsort" title="${_t("Sort your playlists")}">${LIST_SORTS.map(([v, n]) => `<option value="${v}" ${v === listSort ? "selected" : ""}>${n}</option>`).join("")}</select><button id="m3uImport"></button><button id="newpl" title="${_t("New playlist")}">＋</button></div>` +
+  let h = `<div class="sidesec">${_t("Your playlists")}<select id="plsort" title="${_t("Sort your playlists")}">${LIST_SORTS.map(([v, n]) => `<option value="${v}" ${v === listSort ? "selected" : ""}>${n}</option>`).join("")}</select><button id="newpl" title="${_t("New playlist")}">＋</button></div>` +
     sortedPlaylists().map(pl => `<div class="si" data-playlist="${pl.id}" ${listSort === "custom" ? 'draggable="true"' : ""}>${img(pl.cover)}<div style="min-width:0"><div class="t">${esc(pl.name)}</div><div class="s">${_t("Playlist · {n} songs", { n: pl.n })}</div></div></div>`).join("") +
     `<div class="sidesec">${_t("Library")}</div><div class="si" data-go="favalbums"><div class="ph">${IC.heart}</div><div style="min-width:0"><div class="t">${_t("Favorite albums")}</div><div class="s">${_t("{n} albums", { n: favAlbumKeys.size })}</div></div></div><div class="si" data-go="favorites"><div class="ph">${IC.heart}</div><div style="min-width:0"><div class="t">${_t("Liked songs")}</div><div class="s">${_t("Playlist · {n} songs", { n: fav })}</div></div></div>`;
   if (libTab === "albums") h += sortAlbums(albums, albumSort).slice(0, 300).map(a => `<div class="si" data-album="${esc(a.key)}">${img(a.cover)}<div style="min-width:0"><div class="t">${esc(a.name)}</div><div class="s">${_t("Album")} · ${esc(a.artist)}</div></div></div>`).join("");
@@ -1036,8 +1036,14 @@ function renderSide() {
   document.querySelectorAll("#sidelist .si").forEach(x => { const t = x.querySelector(".t"); if (t) x.title = t.textContent; });
   $("#plsort").onclick = e => e.stopPropagation();
   $("#plsort").onchange = e => { listSort = e.target.value; try { localStorage.setItem("listSort", listSort); } catch {} renderSide(); plSync(); };
-  m3uUi.button($("#m3uImport"), "import").onclick = () => m3uUi.pick();
-  $("#newpl").onclick = async e => { e.stopPropagation(); const n = await ask(_t("New playlist"), _t("Playlist name")); if (n === null) return; const r = await api("/api/playlists", { name: n }); await loadPlaylists(); renderSide(); go("playlist", r.id); };
+  $("#newpl").onclick = e => {
+    e.stopPropagation();
+    const b = e.currentTarget.getBoundingClientRect();
+    actionMenu(b.left, b.bottom + 6, [
+      [_t("New playlist"), async () => { const n = await ask(_t("New playlist"), _t("Playlist name")); if (n === null) return; const r = await api("/api/playlists", { name: n }); await loadPlaylists(); renderSide(); go("playlist", r.id); }],
+      [_t("Import playlist (M3U, M3U8)…"), () => m3uUi.pick()],
+    ]);
+  };
 }
 const SIDE_MINI = 76, lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const lay = { sideW: +lsGet("sideW") || 0, mini: lsGet("sideMini") === "1", dense: lsGet("sideDense") === "1", rpW: +lsGet("rpW") || 0 };
@@ -1479,10 +1485,18 @@ async function vPlaylist(pid) {
   else if (sort !== "custom") ids = sortedIds(ids, sort);
   const hidden = pl.ids.length - vis.length;
   $("#view").innerHTML = listPage(pl.name, _t("Playlist"), ids, `${pl.descr ? `<div class="pdesc">${esc(pl.descr)}</div>` : ""}${_t("{n} songs", { n: ids.length })} · ${durTxt(ids.reduce((x, i) => x + ((byId.get(i) || {}).duration || 0), 0))}${hidden ? ` · ${_t("{n} hidden", { n: hidden })}` : ""}${sort === "custom" ? "" : ` · ${_t("sorted by {by}", { by: PL_SORTS.find(x => x[0] === sort)[1].toLowerCase() })}`}`, cov) +
-    `<div class="pacts" style="margin-top:-6px"><button class="secbtn" id="m3uExport"></button><button class="secbtn" id="plren">${_t("Rename")}</button><button class="secbtn" id="pldesc">${_t("Description")}</button><button class="secbtn" id="pldel">${_t("Delete playlist")}</button></div>` +
+    `<div class="pacts" style="margin-top:-6px"><button class="secbtn" id="plren">${_t("Rename")}</button><button class="secbtn" id="pldesc">${_t("Description")}</button><button class="secbtn" id="pldel">${_t("Delete playlist")}</button></div>` +
     (ids.length ? songList(ids, { rm: "playlist", drag: sort === "custom" }) : `<div class="empty">${_t("Empty playlist. Right-click a song → “Add to playlist…”.")}</div>`) + "</div>";
   bindPlayAll(ids);
-  addBtn(_t("Export…"), () => exportDialog({ pid: +pid, name: pl.name }), _t("Copy or convert these songs to a folder or a USB drive"));
+  addBtn(_t("Export…"), e => {
+    e.stopPropagation();
+    const b = e.currentTarget.getBoundingClientRect();
+    actionMenu(b.left, b.bottom + 6, [
+      [_t("Save as M3U8"), () => m3uUi.download(pid, "m3u8")],
+      [_t("Save as M3U"), () => m3uUi.download(pid, "m3u")],
+      [_t("Copy to a folder or USB drive…"), () => exportDialog({ pid: +pid, name: pl.name })],
+    ]);
+  }, _t("Save the playlist as a file or copy its songs to a folder"));
   const sel = document.createElement("select"); sel.style.cssText = "background:var(--hover);color:var(--text);border:0;border-radius:8px;padding:6px 10px;margin-left:auto";
   sel.title = _t("Sort"); sel.innerHTML = PL_SORTS.map(([v, n]) => `<option value="${v}" ${v === sort ? "selected" : ""}>${n}</option>`).join("");
   sel.onchange = () => { setPlSort(pid, sel.value); vPlaylist(pid); };
@@ -1490,7 +1504,6 @@ async function vPlaylist(pid) {
   document.querySelectorAll(".thead [data-sort]").forEach(h => h.onclick = () => { setPlSort(pid, sort === h.dataset.sort ? "custom" : h.dataset.sort); vPlaylist(pid); });
   const hero = document.querySelector(".hero > :first-child");
   if (hero) { hero.style.cursor = "pointer"; hero.title = _t("Change cover"); hero.onclick = () => editCover(pl.name, cov, !!pl.cover, body => api(`/api/playlists/${pid}/cover`, body)); }
-  m3uUi.button($("#m3uExport"), "export").onclick = () => m3uUi.download(pid);
   $("#pldesc").onclick = async () => { const d = await ask(_t("Playlist description"), _t("Description (optional)"), pl.descr || ""); if (d === null) return; await api("/api/playlists/" + pid, { descr: d }, "PUT"); await loadPlaylists(); vPlaylist(pid); };
   $("#plren").onclick = async () => { const n = await ask(_t("Rename playlist"), _t("Name"), pl.name); if (n === null) return; await api("/api/playlists/" + pid, { name: n }, "PUT"); await loadPlaylists(); renderSide(); vPlaylist(pid); };
   $("#pldel").onclick = async () => { if (!confirm(_t("Delete the playlist “{name}”? (the songs aren't deleted)", { name: pl.name }))) return; await api("/api/playlists/" + pid, {}, "DELETE"); await loadPlaylists(); renderSide(); go("home"); };
@@ -2839,6 +2852,7 @@ controls.button($("#clearQueue"), "clear", _t("Clear queue"), async () => {
   try { await api("/api/queue/clear", {}); lastQueueSig = ""; await poll(); }
   catch (e) { toast(e.message); }
 });
+$("#clearQueue").innerHTML = '<svg class="lu" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="m15.5 9.5 5 5"/><path d="m20.5 9.5-5 5"/></svg>';
 $("#vol").addEventListener("wheel", e => {
   if (!e.deltaY) return;
   e.preventDefault();
@@ -3503,6 +3517,14 @@ async function setSleep(body) {
   try { await api("/api/sleep", body); } catch (e) { return toast(e.message); }
   toast(body.end_of_track ? _t("Stops when this song ends") : body.minutes > 0 ? _t("Stops in {m} min", { m: body.minutes }) : _t("Timer canceled"));
   poll(true);
+}
+function actionMenu(x, y, items) {
+  closeMenu();
+  menuEl = document.createElement("div"); menuEl.className = "menu";
+  menuEl.innerHTML = items.map(([label], i) => `<button data-act="${i}">${esc(label)}</button>`).join("");
+  document.body.appendChild(menuEl);
+  placeMenu(x, y);
+  menuEl.onclick = ev => { const b = ev.target.closest("[data-act]"); if (!b) return; closeMenu(); items[+b.dataset.act][1](); };
 }
 function sleepMenu(x, y) {
   closeMenu();

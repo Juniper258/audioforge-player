@@ -2,7 +2,7 @@
 
 ## 1.1.3
 
-- Import or drop M3U and M3U8 playlists on the desktop or in the browser. See which entries matched your library and download any playlist as an M3U8 file.
+- Import M3U and M3U8 playlists from the + menu next to your playlists (or by dropping the file on the window) and see which entries matched your library. Save any playlist as M3U8 or M3U from its Export menu.
 - Keep the system awake during playback on Linux and Windows. Choose whether closing the window hides it in the tray and whether the player starts minimized.
 - Zoom the interface with Ctrl +, Ctrl −, and Ctrl 0. Adjust the volume with the mouse wheel and configure the step in Settings.
 - Jump backward or forward by a configurable interval with keyboard shortcuts or optional playback buttons.

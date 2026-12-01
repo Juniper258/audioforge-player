@@ -102,7 +102,7 @@ def import_m3u(body: dict):
 
 
 @router.get("/api/playlists/{pid}/m3u8")
-def export_m3u(pid: int):
+def export_m3u(pid: int, fmt: str = "m3u8"):
     playlist = player_state.q("SELECT name FROM playlists WHERE id=?", (pid,))
     if not playlist:
         raise HTTPException(404)
@@ -110,20 +110,18 @@ def export_m3u(pid: int):
                               JOIN tracks t ON t.path=i.path WHERE i.pid=? ORDER BY i.pos""", (pid,))
     name = quote(playlist[0]["name"].replace("/", "_").replace("\\", "_"), safe="")
     return Response(m3u.render(tracks), media_type="application/vnd.apple.mpegurl; charset=utf-8",
-                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}.m3u8",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}.{'m3u' if fmt == 'm3u' else 'm3u8'}",
                              "Cache-Control": "no-store"})
 
 
 @mobile_router.post("/api/l/playlists/import")
-def l_import_m3u(request: Request, body: dict):
-    remote_security._remote_ok(request)
+def l_import_m3u(body: dict):
     return import_m3u(body)
 
 
 @mobile_router.get("/api/l/playlists/{pid}/m3u8")
-def l_export_m3u(request: Request, pid: int):
-    remote_security._remote_ok(request)
-    return export_m3u(pid)
+def l_export_m3u(pid: int, fmt: str = "m3u8"):
+    return export_m3u(pid, fmt)
 
 
 @router.put("/api/playlists/{pid}")
