@@ -79,6 +79,57 @@ try {
 
     Step 5 "Creating shortcuts"
     $shell = New-Object -ComObject WScript.Shell
+    $appId = "Juniper258.AudioForge.Player"
+    if (-not ("AudioForgeShortcut" -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+
+[StructLayout(LayoutKind.Sequential, Pack = 4)]
+public struct PROPERTYKEY { public Guid fmtid; public uint pid; }
+
+[StructLayout(LayoutKind.Explicit)]
+public struct PROPVARIANT {
+    [FieldOffset(0)] public ushort vt;
+    [FieldOffset(8)] public IntPtr p;
+}
+
+[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IPropertyStore {
+    uint GetCount(out uint cProps);
+    uint GetAt(uint iProp, out PROPERTYKEY pkey);
+    uint GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+    uint SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+    uint Commit();
+}
+
+public static class AudioForgeShortcut {
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    public static extern void SHGetPropertyStoreFromParsingName(
+        string path, IntPtr pbc, int flags, ref Guid riid,
+        [MarshalAs(UnmanagedType.Interface)] out IPropertyStore store);
+
+    public static void SetAppId(string path, string appId) {
+        var key = new PROPERTYKEY();
+        key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+        key.pid = 5;
+        var pv = new PROPVARIANT();
+        pv.vt = 31;
+        pv.p = Marshal.StringToCoTaskMemUni(appId);
+        try {
+            var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+            IPropertyStore store;
+            SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, 2, ref iid, out store);
+            store.SetValue(ref key, ref pv);
+            store.Commit();
+            Marshal.ReleaseComObject(store);
+        } finally {
+            Marshal.FreeCoTaskMem(pv.p);
+        }
+    }
+}
+"@
+    }
     function New-Shortcut($path, $target, $arguments, $name) {
         $link = $shell.CreateShortcut($path)
         $link.TargetPath = $target
@@ -87,6 +138,7 @@ try {
         $link.IconLocation = $icon
         $link.Description = $name
         $link.Save()
+        [AudioForgeShortcut]::SetAppId($path, $appId)
     }
     $programs = [Environment]::GetFolderPath("Programs")
     New-Shortcut (Join-Path $programs "AudioForge Player.lnk") $python "`"$entry`"" "AudioForge Player"

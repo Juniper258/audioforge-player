@@ -22,6 +22,7 @@ def tr(text):
     return ES.get(text, text) if store.read_settings(store.data_dir(), DEFAULTS)["lang"] == "es" else text
 
 DEFAULT_PORT = 47661
+APP_USER_MODEL_ID = "Juniper258.AudioForge.Player"
 WEBVIEW2_KEYS = (
     r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
     r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
@@ -168,6 +169,42 @@ def run_browser(proc, trial):
     return 0
 
 
+def set_fullscreen_chrome(handle, fullscreen):
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        dwm = ctypes.WinDLL("dwmapi", use_last_error=True)
+        dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+        dwm.DwmSetWindowAttribute.restype = ctypes.c_long
+        corner = ctypes.c_int(1 if fullscreen else 2)  # DWMWCP_DONOTROUND / DWMWCP_DEFAULT
+        dwm.DwmSetWindowAttribute(wintypes.HWND(handle), 33, ctypes.byref(corner), ctypes.sizeof(corner))
+        border = ctypes.c_uint(0xFFFFFFFE if fullscreen else 0xFFFFFFFF)  # DWMWA_COLOR_NONE / DEFAULT
+        dwm.DwmSetWindowAttribute(wintypes.HWND(handle), 34, ctypes.byref(border), ctypes.sizeof(border))
+    except Exception as error:
+        windows_startup.log(f"Could not update the fullscreen chrome: {error!r}")
+
+
+def fill_screen(native, screen):
+    import ctypes
+    from ctypes import wintypes
+    from System.Windows.Forms import FormWindowState
+
+    bounds = screen.Bounds
+    if native.WindowState != FormWindowState.Normal:
+        native.WindowState = FormWindowState.Normal
+    native.Bounds = bounds
+    try:
+        user = ctypes.WinDLL("user32", use_last_error=True)
+        user.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                      ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+        user.SetWindowPos.restype = wintypes.BOOL
+        user.SetWindowPos(wintypes.HWND(int(native.Handle.ToInt64())), wintypes.HWND(0),
+                          bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0020 | 0x0040)
+    except Exception as error:
+        windows_startup.log(f"Could not fill the screen: {error!r}")
+
+
 def run_window(root, trial, args=()):
     proc = start_server(root, trial)
     if not webview2_installed():
@@ -236,6 +273,7 @@ def run_window(root, trial, args=()):
                 def leave_fullscreen(native):
                     if not state["fullscreen"]:
                         return False
+                    set_fullscreen_chrome(int(native.Handle.ToInt64()), False)
                     native.TopMost = state["fullscreen_topmost"]
                     if state["fullscreen_bounds"] is not None:
                         native.Bounds = state["fullscreen_bounds"]
@@ -245,13 +283,15 @@ def run_window(root, trial, args=()):
 
                 def apply():
                     native = window.native
+                    handle = int(native.Handle.ToInt64())
                     was_full = leave_fullscreen(native)
                     if action == "fullscreen":
                         if width is True and not was_full:
                             state["fullscreen_bounds"] = native.Bounds
                             state["fullscreen_topmost"] = bool(native.TopMost)
                             native.TopMost = True
-                            native.Bounds = Screen.FromHandle(native.Handle).Bounds
+                            fill_screen(native, Screen.FromHandle(native.Handle))
+                            set_fullscreen_chrome(handle, True)
                             state["fullscreen"] = True
                         return
                     if was_full:
@@ -374,8 +414,18 @@ def prepare_path(root):
         os.environ["PATH"] = str(tools) + os.pathsep + os.environ.get("PATH", "")
 
 
+def set_app_user_model_id():
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+    except Exception as error:
+        windows_startup.log(f"Could not set the AppUserModelID: {error!r}")
+
+
 def main(root, args, trial):
     prepare_path(root)
+    set_app_user_model_id()
     windows_startup.log(f"Starting AudioForge Player from {root} with {sys.executable} (args: {args})")
     if "--selfcheck" in args:
         return selfcheck(root)
