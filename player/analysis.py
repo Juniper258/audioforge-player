@@ -33,9 +33,25 @@ PIDFILE = Path(os.environ.get("AF_ANALYSIS_PID", DATA / "analysis-worker.pid"))
 LOGFILE = Path(os.environ.get("AF_ANALYSIS_LOG", store.cache_dir() / "logs/analysis.log"))
 WORKER = Path(os.environ.get("AF_ANALYZER_WORKER", Path(__file__).with_name("analyze_worker.py")))
 ANALYZER_PY = Path(os.environ.get("AF_ANALYZER_PYTHON",
-                                  Path(__file__).resolve().parent.parent / "analyzer-venv/bin/python"))
+                                  Path(__file__).resolve().parent.parent
+                                  / ("analyzer-venv/Scripts/python.exe" if os.name == "nt"
+                                     else "analyzer-venv/bin/python")))
 VER = 1
 E_CORES = "8-11"
+
+
+def _worker_prefix():
+    if os.name == "nt":
+        return []
+    return ["nice", "-n", "19", "ionice", "-c3", "taskset", "-c", E_CORES]
+
+
+def _windows_creationflags():
+    return 0x08000000 if os.name == "nt" else 0
+
+
+_windows_worker = None
+
 
 def _thresholds(strict: float, margin: bool = False) -> dict:
     s = max(0.0, min(1.0, float(strict)))
@@ -398,6 +414,9 @@ def _score(seed, cand, cos, strict) -> float:
 
 
 def _worker_pid():
+    if os.name == "nt":
+        worker = _windows_worker
+        return worker.pid if worker is not None and worker.poll() is None else None
     try:
         pid = int(PIDFILE.read_text().strip())
     except (OSError, ValueError):
@@ -439,6 +458,7 @@ def status() -> dict:
 
 
 def start_worker() -> dict:
+    global _windows_worker
     pid = _worker_pid()
     if pid:
         return {"running": True, "pid": pid, "started": False}
@@ -447,15 +467,19 @@ def start_worker() -> dict:
     if not WORKER.exists():
         return {"running": False, "error": "no_worker"}
     LOGFILE.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["nice", "-n", "19", "ionice", "-c3", "taskset", "-c", E_CORES,
-           str(ANALYZER_PY), str(WORKER), "--db", str(ANALYSIS_DB),
+    cmd = [*_worker_prefix(), str(ANALYZER_PY), str(WORKER), "--db", str(ANALYSIS_DB),
            "--library", str(LIBRARY_DB), "--pause-if-busy", "--threads", "4",
            "--log", str(LOGFILE)]
     env = os.environ | {"AF_ANALYSIS_LOG": str(LOGFILE), "PYTHONDONTWRITEBYTECODE": "1"}
+    session = ({"creationflags": _windows_creationflags()} if os.name == "nt"
+               else {"start_new_session": True})
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         stdin=subprocess.DEVNULL, start_new_session=True, env=env)
-    PIDFILE.parent.mkdir(parents=True, exist_ok=True)
-    PIDFILE.write_text(str(p.pid))
+                         stdin=subprocess.DEVNULL, env=env, **session)
+    if os.name == "nt":
+        _windows_worker = p
+    else:
+        PIDFILE.parent.mkdir(parents=True, exist_ok=True)
+        PIDFILE.write_text(str(p.pid))
     return {"running": True, "pid": p.pid, "started": True}
 
 
@@ -467,21 +491,30 @@ def stop_worker() -> dict:
         except OSError:
             pass
         return {"running": False, "stopped": False}
-    try:
-        os.kill(pid, 15)
-    except OSError:
-        pass
-    for _ in range(150):
-        try:
-            os.kill(pid, 0)
-        except OSError:
-            break
-        time.sleep(0.1)
+    if os.name == "nt":
+        worker = _windows_worker
+        if worker is not None and worker.pid == pid and worker.poll() is None:
+            worker.terminate()
+            try:
+                worker.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                return {"running": True, "stopped": False, "pid": pid}
     else:
         try:
-            os.kill(pid, 9)
+            os.kill(pid, 15)
         except OSError:
             pass
+        for _ in range(150):
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                break
+            time.sleep(0.1)
+        else:
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass
     try:
         PIDFILE.unlink()
     except OSError:
@@ -689,11 +722,11 @@ def _analyze_preview(url: str) -> dict | None:
     cached = _cache_get(key, CACHE_TTL_REMOTE)
     if cached:
         return cached
-    cmd = ["nice", "-n", "19", "ionice", "-c3", "taskset", "-c", E_CORES,
-           str(ANALYZER_PY), str(WORKER), "--preview", url, "--threads", "2",
-           "--no-affinity", "--log", "/dev/null"]
+    cmd = [*_worker_prefix(), str(ANALYZER_PY), str(WORKER), "--preview", url, "--threads", "2",
+           "--no-affinity", "--log", os.devnull]
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=180,
+                           creationflags=_windows_creationflags())
         lines = [ln for ln in (p.stdout or "").splitlines() if ln.strip().startswith("{")]
         if not lines:
             _last_errors.append(f"preview without output: {url}")
@@ -724,11 +757,10 @@ def _ensure_analyzed(path: str) -> dict | None:
     if path in amap and amap[path].get("ok"):
         return amap[path]
     try:
-        subprocess.run(["nice", "-n", "19", "ionice", "-c3", "taskset", "-c", E_CORES,
-                        str(ANALYZER_PY), str(WORKER), "--db", str(ANALYSIS_DB),
+        subprocess.run([*_worker_prefix(), str(ANALYZER_PY), str(WORKER), "--db", str(ANALYSIS_DB),
                         "--library", str(LIBRARY_DB), "--path", path, "--threads", "2",
-                        "--no-affinity", "--log", "/dev/null"],
-                       capture_output=True, timeout=300)
+                        "--no-affinity", "--log", os.devnull],
+                       capture_output=True, timeout=300, creationflags=_windows_creationflags())
     except Exception:
         return None
     return _analysis_map().get(path)

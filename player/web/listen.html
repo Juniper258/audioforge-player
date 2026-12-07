@@ -3070,7 +3070,7 @@ applyI18n();
         var pp = d.playlists.filter(function (x) { return x.id === ctx.pid; })[0];
         if (!pp || !pp.cover || listCtx !== ctx || openKey !== key) return;
         ctx.cover = pp.cover; ctx.descr = pp.descr || "";
-        if (listData.length) { $("#listHero").hidden = false; $("#listCover").src = cov(pp.cover, 3); $("#listKind").textContent = ctx.descr || ""; $("#listKind").hidden = !ctx.descr; pageColor(pp.cover); }
+        if (listData.length) { $("#listHero").hidden = false; $("#listCover").src = cov(pp.cover, 5); $("#listKind").textContent = ctx.descr || ""; $("#listKind").hidden = !ctx.descr; pageColor(pp.cover); }
       }).catch(function () {});
     }
   }
@@ -3088,7 +3088,7 @@ applyI18n();
     $("#listHero").hidden = !(inAlbum || listCtx.pid) || !pcover;
     $("#listKind").hidden = true;
     if (!$("#listHero").hidden) {
-      $("#listCover").src = cov(pcover, 3);
+      $("#listCover").src = cov(pcover, 5);
       $("#listKind").textContent = inAlbum ? t("Album") + " · " + (listCtx.album.artist || "") : (listCtx.descr || "");
       $("#listKind").hidden = !$("#listKind").textContent;
       pageColor(pcover);
@@ -3734,12 +3734,12 @@ applyI18n();
     im.onerror = function () { if (key === accentKey) setAccent([143, 127, 240]); };
     im.src = cov(key, 3);
   }
-  var lyCover = lyricsCover(cov, 1);
+  var lyCover = lyricsCover(cov, 1, 5);
   function paintTrack() {
     syncMusicVideo();
     var tk = cur(); if (!tk) return;
     accentFromCover(tk.cover); noteRecent(tk);
-    fadeImg("#nowCover", cov(tk.cover, 4)); fadeImg("#miniCover", cov(tk.cover)); $("#nowTitle").textContent = tk.title;
+    fadeImg("#nowCover", cov(tk.cover, 5)); fadeImg("#miniCover", cov(tk.cover)); $("#nowTitle").textContent = tk.title;
     $("#nowArtist").innerHTML = artistParts(tk.artist).map(function (a) { return a.sep ? esc(a.sep) : '<span class="ar" data-ar="' + esc(a.name) + '">' + esc(a.name) + "</span>"; }).join("");
  $("#miniTitle").textContent = tk.title; $("#miniArtist").textContent = tk.artist;
     $("#ctxName").textContent = S.ctx; $("#lyrTitle").textContent = tk.title; $("#lyrArtist").textContent = tk.artist; lyCover.show($("#lyrCover"), tk.cover);
@@ -4783,7 +4783,7 @@ applyI18n();
     img.onload = function () { card.img = img; card.color = card.color || coverColor(img); swatches(); drawCard(); };
     img.onerror = function () { card.img = null; card.color = card.color || [143, 127, 240]; swatches(); drawCard(); };
     card.color = null;
-    img.src = tk.cover ? cov(tk.cover, 4) : "data:,";
+    img.src = tk.cover ? cov(tk.cover, 5) : "data:,";
     styleBtns(); $("#cardDlg").hidden = false;
   }
   function swatches() {

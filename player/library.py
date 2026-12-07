@@ -16,7 +16,7 @@ import mutagen
 from mutagen.mp3 import BitrateMode
 from PIL import Image
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 import analysis
 import artist_metadata
@@ -378,25 +378,40 @@ def favorite(tid: int):
     return {"fav": fav}
 
 
+def _embedded_cover(key):
+    for track in player_state.q("SELECT id FROM tracks WHERE cover=? LIMIT 4", (key,)):
+        try:
+            path = _track_file(track["id"])
+            data = covers._cover_bytes(path, mutagen.File(path))
+        except (OSError, HTTPException, mutagen.MutagenError):
+            continue
+        if data and hashlib.sha1(data).hexdigest()[:16] == key:
+            return data
+    return None
+
+
 @router.get("/cover/{key}")
 def cover(key: str, s: int = 0):
     if not re.fullmatch(r"[0-9a-f]{16}", key):
         raise HTTPException(404)
+    if s == 5 and (data := _embedded_cover(key)):
+        try:
+            with Image.open(io.BytesIO(data)) as original:
+                media = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp",
+                         "GIF": "image/gif", "AVIF": "image/avif"}.get(original.format)
+            if media:
+                return Response(data, media_type=media, headers={"Cache-Control": "max-age=31536000"})
+        except (OSError, ValueError, Image.DecompressionBombError):
+            pass
     cache, custom = player_state.COVERS, covers.custom_dir()
     name = f"{key}_s.jpg" if s in (1, 2) else f"{key}.jpg"
     source = custom / name if (custom / name).is_file() else cache / name
     if not libtools.inside(source, [cache, custom]):
         raise HTTPException(404)
     if not source.is_file():
-        for track in player_state.q("SELECT id FROM tracks WHERE cover=? LIMIT 4", (key,)):
-            try:
-                path = _track_file(track["id"])
-                data = covers._cover_bytes(path, mutagen.File(path))
-            except (OSError, HTTPException, mutagen.MutagenError):
-                continue
-            if data and hashlib.sha1(data).hexdigest()[:16] == key:
-                covers._save_cover(data)
-                break
+        data = _embedded_cover(key)
+        if data:
+            covers._save_cover(data)
     variant = {2: "t", 3: "m", 4: "l"}.get(s)
     f = cache / f"{key}_{variant}.jpg" if variant else source
     if not libtools.inside(f, [cache, custom]):

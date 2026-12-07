@@ -148,7 +148,7 @@ li.on{ color:var(--acc); } li.done{ opacity:.45; }
         if (curId !== t.id) {
           curId = t.id;
           $("#ti").textContent = t.title || "—"; $("#ar").textContent = t.artist || "";
-          var art = t.cover ? u("cover/" + encodeURIComponent(t.cover) + "?s=3") : "";
+          var art = t.cover ? u("cover/" + encodeURIComponent(t.cover) + "?s=5") : "";
           $("#cov").src = art || "icon.svg";
           document.title = (t.title || "") + " · " + (t.artist || "");
           if ("mediaSession" in navigator && window.MediaMetadata)

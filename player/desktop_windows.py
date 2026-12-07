@@ -260,6 +260,40 @@ def run_window(root, trial, args=()):
             pass
 
     class Bridge:
+        def mini_action(self, action):
+            window = state["window"]
+            if (window.get_current_url() or "").split("#", 1)[0] != URL:
+                return False
+            if action == "minimize":
+                window.minimize()
+                return True
+            if action not in ("enter", "leave"):
+                return False
+            from System import Action
+            from System.Drawing import Rectangle, Size
+            from System.Windows.Forms import Screen
+
+            def apply():
+                native = window.native
+                saved = state.get("mini_bounds")
+                if action == "enter" and saved is None and not state["fullscreen"]:
+                    state["mini_bounds"] = (native.Bounds, native.MinimumSize)
+                    work = Screen.FromHandle(native.Handle).WorkingArea
+                    scale = native.DeviceDpi / 96
+                    width, height = round(380 * scale), round(132 * scale)
+                    x = max(work.Left, min(native.Left, work.Right - width))
+                    y = max(work.Top, min(native.Top, work.Bottom - height))
+                    native.MinimumSize = Size(width, height)
+                    native.Bounds = Rectangle(x, y, width, height)
+                elif action == "leave" and saved is not None:
+                    bounds, minimum = saved
+                    native.MinimumSize = minimum
+                    native.Bounds = bounds
+                    state.pop("mini_bounds")
+
+            window.native.Invoke(Action(apply))
+            return bool(state.get("mini_bounds")) if action == "enter" else True
+
         def window_action(self, action, width=None, height=None):
             window = state["window"]
             if (window.get_current_url() or "").split("#", 1)[0] != URL:

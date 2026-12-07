@@ -755,6 +755,8 @@ html.desktop-window #right .rhead { padding-top: 38px; }
 .desktop-window-actions svg { width: 15px; height: 15px; }
 .desktop-window-drag { position: fixed; inset: 0 108px auto 0; z-index: 109; height: 10px; }
 #desktopResize { position: fixed; right: 0; bottom: 0; z-index: 61; width: 12px; height: 12px; cursor: nwse-resize; touch-action: none; }
+.connection-qr { width: min(100%, 224px); aspect-ratio: 1; flex: none; background: white; }
+.connection-qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
 </style>
 <style>html,body{touch-action:pan-x pan-y}</style>
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
@@ -849,6 +851,7 @@ html.desktop-window #right .rhead { padding-top: 38px; }
     <div class="extra">
       <button id="bnpv" title="Show what's playing"><svg class="lu" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m7 9.5 4 2.5-4 2.5z"/></svg></button>
       <button id="blyr" title="Full-screen lyrics (L)"><svg class="lu" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
+      <button id="bminibar" title="Mini player" aria-label="Mini player" hidden><svg class="lu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="6" height="5" rx="1"/></svg></button>
       <button id="bque" title="Queue"><svg class="lu" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M10 12H3"/><path d="M10 19H3"/><path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z"/></svg></button>
       <button id="bsleep" title="Sleep: stop the music later"><svg class="lu" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
       <button id="bspeed" title="Playback speed" aria-label="Playback speed"><svg class="lu" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span id="speedLbl"></span></button>
@@ -878,6 +881,7 @@ function bindDesktopWindow() {
   if (!actions.hidden) return;
   document.documentElement.classList.add("desktop-window");
   actions.hidden = drag.hidden = resize.hidden = false;
+  $("#bminibar").hidden = false;
   const action = (...args) => window.pywebview.api.window_action(...args).catch(error => clog("WINDOW " + error.message));
   actions.onclick = event => {
     const button = event.target.closest("[data-window]");
@@ -1910,6 +1914,9 @@ function vSettings() {
     $("#svis").onchange = () => api("/api/settings", { visualizer: $("#svis").checked }, "PUT")
       .then(() => { VIS_ON = $("#svis").checked; visSync(); toast(VIS_ON ? _t("Bars on") : _t("Bars off")); })
       .catch(e => { toast(e.message); $("#svis").checked = !$("#svis").checked; });
+    if ($("#slowmem")) $("#slowmem").onchange = () => api("/api/settings", { low_memory: $("#slowmem").checked }, "PUT")
+      .then(() => toast($("#slowmem").checked ? _t("Low memory mode on") : _t("Low memory mode off")))
+      .catch(e => { toast(e.message); $("#slowmem").checked = !$("#slowmem").checked; });
     $("#slbh").onclick = e => { e.preventDefault(); window.open("https://listenbrainz.org/settings/"); };
     $("#slb").onchange = () => api("/api/settings", { listenbrainz_token: $("#slb").value.trim() }, "PUT")
       .then(() => toast(_t("Token saved"))).catch(e => toast(e.message));
@@ -3134,15 +3141,28 @@ function miniPaint() {
   setText("#minia", t ? t.artist : "");
   setHTML("#minipp", S.paused ? IC.play : IC.pause);
 }
-function miniSet(on) {
+async function miniSet(on) {
+  const native = windowsUI && window.pywebview?.api?.mini_action;
+  if (native) {
+    try { if (!await native(on ? "enter" : "leave")) return; }
+    catch (error) { toast(error.message); return; }
+    for (const area of document.querySelectorAll("#minicov, #mini .mtxt")) {
+      area.classList.toggle("pywebview-drag-region", on);
+    }
+  }
   miniOn = on;
   if (on) musicVideo.close();
   document.body.classList.toggle("mini-on", on);
   miniSend(on ? { on: true, w: 380, h: 132 } : { on: false });
   if (on) miniPaint();
 }
+$("#bminibar").onclick = () => miniSet(true);
 $("#miniexit").onclick = () => miniSet(false);
-$("#minimin").onclick = () => miniSend({ minimize: true });
+$("#minimin").onclick = () => {
+  if (windowsUI && window.pywebview?.api?.mini_action) {
+    window.pywebview.api.mini_action("minimize").catch(error => toast(error.message));
+  } else miniSend({ minimize: true });
+};
 $("#minipp").onclick = () => $("#bplay").click();
 $("#minip").onclick = () => $("#bprev").click();
 $("#minin").onclick = () => $("#bnext").click();
@@ -3787,7 +3807,7 @@ async function remoteMando() {
     return;
   }
   box.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
-    <div id="srmqr" style="background:#fff;padding:8px;border-radius:8px;width:200px;min-height:40px;display:flex;align-items:center;justify-content:center"></div>
+    <div id="srmqr" class="connection-qr"></div>
     <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:240px">
       <input type="text" id="srmurl" readonly value="${esc(r.url)}" style="font-size:12.5px">
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secbtn" id="srmcopy">${_t("Copy link")}</button><button class="secbtn" id="srmkey">${_t("New key…")}</button></div>
@@ -3812,19 +3832,15 @@ async function remoteMando() {
   } else if (r.url_out) {
     remoteMando.tries = 0;
     out.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
-      <div id="srmqr2" style="background:#fff;padding:8px;border-radius:8px;width:200px">${r.qr_out}</div>
+      <div id="srmqr2" class="connection-qr">${r.qr_out}</div>
       <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:240px">
         <input type="text" id="srmurl2" readonly value="${esc(r.url_out)}" style="font-size:12.5px">
         <div><button class="secbtn" id="srmcopy2">${_t("Copy link")}</button></div>
         <div class="muted" style="font-size:12.5px">${_t("Opens the phone player: the music plays on the phone (compressed to save data), with synced lyrics and lyric cards.")}</div>
       </div></div>`;
-    const sv2 = out.querySelector("svg");
-    if (sv2) { sv2.removeAttribute("width"); sv2.removeAttribute("height"); sv2.style.width = "100%"; sv2.style.height = "auto"; sv2.style.display = "block"; }
     $("#srmcopy2").onclick = async () => { try { await navigator.clipboard.writeText(r.url_out); toast(_t("Link copied")); } catch (e) { $("#srmurl2").select(); } };
   }
   const q = $("#srmqr"); q.innerHTML = r.qr || `<span class="muted" style="font-size:12px">${_t("no QR")}</span>`;
-  const sv = q.querySelector("svg");
-  if (sv) { sv.removeAttribute("width"); sv.removeAttribute("height"); sv.style.width = "100%"; sv.style.height = "auto"; sv.style.display = "block"; }
   $("#srmcopy").onclick = async () => {
     const inp = $("#srmurl"); inp.focus(); inp.select();
     try { await navigator.clipboard.writeText(inp.value); toast(_t("Link copied")); }
@@ -4600,6 +4616,8 @@ function lookPanel(s = {}) {
     <label class="ck"><input type="checkbox" id="svis" ${s.visualizer !== false ? "checked" : ""}> ${_t("Bars that move with the music")} <span class="muted">${_t("(spectrum analyzer; stops by itself when nothing plays)")}</span></label>
     <label>${_t("Bar style")} <select data-lks="visbar">${opt("1", LOOK.visbar !== false ? "1" : "0", _t("Behind the whole bar"))}${opt("0", LOOK.visbar !== false ? "1" : "0", _t("Small, next to the song"))}</select></label>
     ${ck("vinyl", _t("The bottom cover spins like a vinyl while playing"), _t("(uses a little CPU)"))}
+    ${windowsUI ? `<h4>${_t("Performance")}</h4>
+    <label class="ck"><input type="checkbox" id="slowmem" ${s.low_memory !== false ? "checked" : ""}> ${_t("Low memory mode")} <span class="muted">${_t("(frees RAM in the background when the player is idle)")}</span></label>` : ""}
     <h4>${_t("Motion and lists")}</h4>
     ${ck("anim", _t("Animations"), _t("(page changes, menus, the queue and lyrics cover, button presses…)"))}
     ${ck("dense", _t("Compact lists"), _t("(more songs fit)"))}

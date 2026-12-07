@@ -388,7 +388,7 @@ applyI18n();
     if (key) {
       var img = document.createElement("img");
       img.alt = "";
-      img.src = "cover/" + encodeURIComponent(key) + "?s=3";
+      img.src = "cover/" + encodeURIComponent(key) + "?s=5";
       img.addEventListener("error", function () {
         if (img.parentNode) img.remove();
         coverKey = null;

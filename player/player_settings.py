@@ -26,6 +26,7 @@ DEFAULTS = {
     "show_skip_buttons": False,
     "pause_fade": True,
     "prevent_sleep": True,
+    "low_memory": True,
     "close_to_tray": True,
     "start_minimized": False,
     "update_mode": "notify",

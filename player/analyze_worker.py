@@ -138,7 +138,35 @@ def is_io_error(exc):
     return isinstance(exc, OSError) and getattr(exc, "errno", None) in (5, 6, 19, 116)
 
 
+def _windows_cpu_percent(interval):
+    import ctypes
+    from ctypes import wintypes
+
+    class FileTime(ctypes.Structure):
+        _fields_ = [("low", wintypes.DWORD), ("high", wintypes.DWORD)]
+
+    def value(stamp):
+        return (stamp.high << 32) | stamp.low
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    def snap():
+        idle, kernel, user = FileTime(), FileTime(), FileTime()
+        kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
+        return value(idle), value(kernel) + value(user)
+
+    i1, t1 = snap()
+    time.sleep(interval)
+    i2, t2 = snap()
+    if t2 == t1:
+        return 0.0
+    return 100.0 * (1.0 - (i2 - i1) / (t2 - t1))
+
+
 def _cpu_percent(interval=2.0):
+    if sys.platform == "win32":
+        return _windows_cpu_percent(interval)
+
     def snap():
         with open("/proc/stat") as f:
             v = [int(x) for x in f.readline().split()[1:]]
@@ -153,10 +181,28 @@ def _cpu_percent(interval=2.0):
 
 GAME_COMMS = {"steam", "steamwebhelper", "gamescope", "wine", "wine64", "wine-preloader",
               "proton", "pressure-vessel", "dota2", "cs2", "dwarfs", "ffxiv_dx11.exe"}
+GAME_STEMS = {name[:-4] if name.endswith(".exe") else name for name in GAME_COMMS}
+
+
+def _windows_game_running():
+    try:
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True,
+                             text=True, errors="replace", timeout=10,
+                             creationflags=0x08000000).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in out.splitlines():
+        name = line.split('","')[0].strip('"').lower()
+        stem = name[:-4] if name.endswith(".exe") else name
+        if stem in GAME_STEMS and stem not in ("steam", "steamwebhelper"):
+            return name
+    return None
 
 
 def game_running():
     """Steam/Proton game running: SteamAppId/SteamGameId in the process environment."""
+    if sys.platform == "win32":
+        return _windows_game_running()
     me = os.getuid()
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
@@ -424,11 +470,12 @@ def main():
     os.environ["OMP_NUM_THREADS"] = str(threads)
     os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-    try:
-        os.nice(19)
-    except OSError:
-        pass
-    if not args.no_affinity and (os.cpu_count() or 0) >= 24:
+    if hasattr(os, "nice"):
+        try:
+            os.nice(19)
+        except OSError:
+            pass
+    if hasattr(os, "sched_setaffinity") and not args.no_affinity and (os.cpu_count() or 0) >= 24:
         try:
             os.sched_setaffinity(0, E_CORES)
         except OSError:

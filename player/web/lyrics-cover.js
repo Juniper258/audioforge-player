@@ -1,4 +1,4 @@
-function lyricsCover(url, thumbnailSize) {
+function lyricsCover(url, thumbnailSize, largeSize = 4) {
   let next = null;
   const shown = new WeakMap();
 
@@ -14,7 +14,7 @@ function lyricsCover(url, thumbnailSize) {
   }
 
   function covers(key) {
-    return { key, small: load(url(key, thumbnailSize)), large: load(url(key, 4)) };
+    return { key, small: load(url(key, thumbnailSize)), large: load(url(key, largeSize)) };
   }
 
   return {

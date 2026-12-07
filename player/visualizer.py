@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 import disk_runtime
+import platform_compat
 import playback
 import player_state
 from applications import app
@@ -45,7 +46,8 @@ frame_delimiter = 10
 _vis_lock = threading.Lock()
 
 
-_vis = {"clients": {}, "proc": None, "cfg": None, "thread": None, "closing": False}
+_vis = {"clients": {}, "proc": None, "cfg": None, "thread": None, "closing": False,
+        "win_levels": None}
 
 
 def _vis_playing() -> bool:
@@ -167,6 +169,71 @@ def _vis_read(proc):
                 _vis_broadcast(vals[:VIS_BARS])
 
 
+def _vis_win_bands(mono, samplerate, levels):
+    """Turn a block of loopback samples into cava-like bar values (0-100)."""
+    import numpy as np
+
+    mono = mono - mono.mean()
+    spec = np.abs(np.fft.rfft(mono * np.hanning(mono.size)))
+    freqs = np.fft.rfftfreq(mono.size, 1.0 / samplerate)
+    edges = np.geomspace(40.0, min(16000.0, samplerate / 2.0), VIS_BARS + 1)
+    out = []
+    for i in range(VIS_BARS):
+        sel = (freqs >= edges[i]) & (freqs < edges[i + 1])
+        energy = float(np.sqrt(np.mean(spec[sel] ** 2))) if sel.any() else 0.0
+        db = 20.0 * np.log10(energy + 1e-9)
+        val = max(0.0, min(100.0, (db + 70.0) / 70.0 * 100.0))
+        levels[i] = max(val, levels[i] * 0.6)
+        out.append(int(levels[i]))
+    return out
+
+
+def _vis_capture_win():
+    """Windows equivalent of cava: WASAPI loopback capture + FFT (needs `soundcard`)."""
+    import soundcard as sc
+
+    speaker = sc.default_speaker()
+    if speaker is None:
+        raise RuntimeError("no output device")
+    mic = sc.get_microphone(id=str(speaker.name), include_loopback=True)
+    if mic is None:
+        raise RuntimeError("no loopback device")
+    with _vis_lock:
+        levels = _vis.get("win_levels")
+        if levels is None:
+            levels = _vis["win_levels"] = [0.0] * VIS_BARS
+    samplerate = 48000
+    last = 0.0
+    with mic.recorder(samplerate=samplerate, channels=2, blocksize=2048) as recorder:
+        while True:
+            now = time.monotonic()
+            if now - last >= 0.3:
+                last = now
+                with _vis_lock:
+                    want = (bool(_vis["clients"]) and not _vis["closing"]
+                            and player_state.settings().get("visualizer", True) and _vis_playing())
+                if not want:
+                    return
+            data = recorder.record(numframes=4096)
+            _vis_broadcast(_vis_win_bands(data.mean(axis=1), samplerate, levels))
+
+
+def _vis_loop_win():
+    while True:
+        with _vis_lock:
+            if _vis["closing"]:
+                return
+            has_clients = bool(_vis["clients"])
+        want = has_clients and player_state.settings().get("visualizer", True) and _vis_playing()
+        if not want:
+            time.sleep(0.3)
+            continue
+        try:
+            _vis_capture_win()
+        except Exception:
+            time.sleep(2.0)
+
+
 def _vis_loop():
     """A single thread: starts cava when there are clients and something plays; stops it as soon as it's not needed."""
     while True:
@@ -199,7 +266,9 @@ def _vis_add_client(cid, q, loop):
         _vis["clients"][cid] = (q, loop)
         t = _vis["thread"]
         if t is None or not t.is_alive():
-            t = threading.Thread(target=_vis_loop, daemon=True, name="cava-vis")
+            windows = platform_compat.is_windows()
+            t = threading.Thread(target=_vis_loop_win if windows else _vis_loop, daemon=True,
+                                 name="wasapi-vis" if windows else "cava-vis")
             _vis["thread"] = t
             t.start()
 

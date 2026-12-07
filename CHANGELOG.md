@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5
+
+- Serve the original embedded artwork in large web-player views and keep thumbnails in track lists.
+- Make phone connection QR codes scale cleanly with a standard quiet zone.
+- Add a native Windows mini player with a playback-bar shortcut and restore its previous window size when leaving mini mode.
+- Add a Windows audio spectrum visualizer and idle memory mode. Fix Windows clipboard and analysis-worker compatibility.
+
 ## 1.1.3
 
 - Import M3U and M3U8 playlists from the + menu next to your playlists (or by dropping the file on the window) and see which entries matched your library. Save any playlist as M3U8 or M3U from its Export menu on the desktop or its share menu on the phone.
