@@ -229,4 +229,4 @@ def qr_svg(url):
 
 
 def tunnel_supported():
-    return not is_windows()
+    return is_windows() or sys.platform == "linux"

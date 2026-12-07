@@ -65,6 +65,11 @@ def _startup():
 
 
 def _shutdown():
+    try:
+        import remote_host
+        remote_host.remote_stop()
+    except Exception:
+        traceback.print_exc()
     playback.sleep_inhibition.inhibitor.close()
     downloader_bridge.stop_downloader()
     for tm in list(playlists_api._undo_rm.values()):

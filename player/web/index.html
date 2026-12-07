@@ -3797,13 +3797,18 @@ async function remoteMando() {
     <label class="ck"><input type="checkbox" id="srmtun" ${r.tunnel ? "checked" : ""}> ${_t("Listen from anywhere")} <span class="muted">${_t("(Cloudflare tunnel, no account: public https link protected by the key; it changes when the PC or the player restarts)")}</span></label>
     <div id="srmout"></div>`;
   $("#srmtun").onchange = () => api("/api/settings", { remote_tunnel: $("#srmtun").checked }, "PUT")
-    .then(() => remoteMando()).catch(e => { toast(e.message); $("#srmtun").checked = !$("#srmtun").checked; });
+    .then(() => { remoteMando.tries = 0; remoteMando(); }).catch(e => { toast(e.message); $("#srmtun").checked = !$("#srmtun").checked; });
   const out = $("#srmout");
   if (r.tunnel && !r.url_out) {
-    out.innerHTML = `<div class="muted" style="font-size:12.5px">${_t("Opening the tunnel…")}</div>`;
-    remoteMando.tries = (remoteMando.tries || 0) + 1;
-    if (remoteMando.tries < 12) setTimeout(remoteMando, 2500);
-    else out.innerHTML = `<div class="muted" style="font-size:12.5px">${_t("The tunnel didn't open. Check the internet connection and try turning it off and on.")}</div>`;
+    if (r.tunnel_error) {
+      remoteMando.tries = 0;
+      out.innerHTML = `<div class="muted" style="font-size:12.5px">${_t("The tunnel didn't open. Check the internet connection and try turning it off and on.")}</div>`;
+    } else {
+      out.innerHTML = `<div class="muted" style="font-size:12.5px">${_t("Opening the tunnel…")}</div>`;
+      remoteMando.tries = (remoteMando.tries || 0) + 1;
+      if (remoteMando.tries < 40) setTimeout(remoteMando, 3000);
+      else { remoteMando.tries = 0; out.innerHTML = `<div class="muted" style="font-size:12.5px">${_t("The tunnel didn't open. Check the internet connection and try turning it off and on.")}</div>`; }
+    }
   } else if (r.url_out) {
     remoteMando.tries = 0;
     out.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
