@@ -279,7 +279,7 @@ def run_window(root, trial, args=()):
         icon_path = root.parent / "app-icon.ico"
         timeout.start()
         webview.start(icon=str(icon_path) if icon_path.is_file() else None,
-                      storage_path=str(store.cache_dir() / "webview"), private_mode=False)
+                      storage_path=str(store.cache_dir() / "webview-windows"), private_mode=False)
     except Exception as error:
         import traceback
         windows_startup.log(f"The window failed, using the browser: {error!r}\n{traceback.format_exc()}")
@@ -338,4 +338,34 @@ def launch(root, args):
         handed_off = update_launcher.handoff(root, args, PORT)
         if handed_off is not None:
             return handed_off
-    return main(root, args, trial)
+    if "--selfcheck" in args or "--headless" in args:
+        return main(root, args, trial)
+
+    # Multiple WebView2 processes must not open the same player profile.
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_mutex = kernel.CreateMutexW
+    create_mutex.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+    create_mutex.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    mutex = create_mutex(None, False, f"Local\\AudioForgePlayer-{PORT}")
+    error = ctypes.get_last_error()
+    if not mutex:
+        raise ctypes.WinError(error)
+    try:
+        if error == 183:  # ERROR_ALREADY_EXISTS
+            user = ctypes.WinDLL("user32")
+            user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+            user.FindWindowW.restype = wintypes.HWND
+            user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+            user.SetForegroundWindow.argtypes = [wintypes.HWND]
+            window = user.FindWindowW(None, "AudioForge Player")
+            if window:
+                user.ShowWindow(window, 9)  # SW_RESTORE
+                user.SetForegroundWindow(window)
+            return 0
+        return main(root, args, trial)
+    finally:
+        kernel.CloseHandle(mutex)

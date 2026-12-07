@@ -2,7 +2,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, Response
 
 import platform_compat
@@ -149,6 +149,14 @@ def systheme():
     return {"accent": rgb("General", "AccentColor") or rgb("Colors:Selection", "BackgroundNormal"),
             "dark": dark, "window": win, "view": rgb("Colors:View", "BackgroundNormal"),
             "text": rgb("Colors:Window", "ForegroundNormal"), "font": font}
+
+
+@router.get("/fonts/windows/{name}.ttf")
+def windows_font(name: str):
+    if not platform_compat.is_windows() or name not in {"Inter", "NotoSans", "AdwaitaSans"}:
+        raise HTTPException(status_code=404)
+    path = player_state.HERE / "web" / "fonts" / "windows" / f"{name}.ttf"
+    return FileResponse(path, media_type="font/ttf", headers={"Cache-Control": "no-cache"})
 
 
 _fonts: list | None = None

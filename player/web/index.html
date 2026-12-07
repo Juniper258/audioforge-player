@@ -28,9 +28,6 @@ body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, "Int
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 input { font: inherit; color: inherit; }
-html.windows-ui :is(select, textarea) { font-family: inherit; }
-html.windows-ui .nav button { min-block-size: 2.7em; overflow-wrap: anywhere; }
-html.windows-ui .row .ti { line-height: var(--track-line-height, 1.4); }
 svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
 .app { --sideW: 300px; display: grid; grid-template-columns: var(--sideW) 1fr auto; grid-template-rows: 1fr 88px; height: 100vh; }
 
@@ -706,6 +703,44 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
 
 #musicDiskNotice { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(90vw, 640px); padding: 10px 16px; background: #3c2226; color: #fff; border: 1px solid #a75b60; border-radius: 10px; z-index: 10000; pointer-events: none; }
 [data-skip][hidden], #clearQueue[hidden] { display: none !important; }
+
+
+@font-face {
+  font-family: "AudioForge Inter";
+  src: url("/fonts/windows/Inter.ttf") format("truetype");
+  font-style: normal; font-weight: 100 900; font-display: swap;
+}
+@font-face {
+  font-family: "AudioForge Noto Sans";
+  src: url("/fonts/windows/NotoSans.ttf") format("truetype");
+  font-style: normal; font-weight: 100 900; font-display: swap;
+}
+@font-face {
+  font-family: "AudioForge Adwaita Sans";
+  src: url("/fonts/windows/AdwaitaSans.ttf") format("truetype");
+  font-style: normal; font-weight: 100 900; font-display: swap;
+}
+
+html.windows-ui body { line-height: var(--ui-line-height, 1.4); }
+html.windows-ui :is(select, textarea):not(#lyed) { font-family: inherit; }
+html.windows-ui .app { grid-template-rows: minmax(0, 1fr) auto; }
+html.windows-ui .pbar { min-block-size: max(88px, calc(var(--ui-line-height, 20px) * 2 + 52px)); padding-block: 8px; }
+html.windows-ui.lyfull .pbar { height: auto; }
+html.windows-ui .nav { max-block-size: 45%; overflow-y: auto; }
+html.windows-ui .nav button { min-block-size: 2.7em; line-height: normal; overflow-wrap: anywhere; }
+html.windows-ui :is(.pacts, .sgrp label, .sidesec, .top) { flex-wrap: wrap; }
+html.windows-ui .top > * { max-inline-size: 100%; }
+html.windows-ui .thead { top: var(--top-height, 64px); min-block-size: 34px; height: auto; padding-block: 4px; }
+html.windows-ui .hero > div { min-inline-size: 0; }
+html.windows-ui .hero h1 { line-height: normal; overflow-wrap: anywhere; }
+html.windows-ui :is(.card .t, .card .s, .si .t, .si .s, .songmenu button span) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: normal;
+}
+html.windows-ui .row .ti { line-height: var(--ui-line-height, 1.4); }
+html.windows-ui .modal { overflow-y: auto; overflow-wrap: anywhere; }
+html.windows-ui .lyl p { line-height: max(1.28em, var(--ui-line-height, 20px)); }
 </style>
 <style>html,body{touch-action:pan-x pan-y}</style>
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
@@ -1113,6 +1148,12 @@ $("#libdens").onclick = () => { lay.dense = !lay.dense; applyLayout(); saveLayou
 document.querySelectorAll(".nav button").forEach(b => b.title = b.textContent.trim());
 addEventListener("resize", applyLayout);
 applyLayout();
+if (windowsUI && typeof ResizeObserver === "function") {
+  const toolbar = $(".top");
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--top-height", toolbar.offsetHeight + "px");
+  }).observe(toolbar);
+}
 $("#libchips").onclick = e => { const c = e.target.closest(".chip"); if (!c) return; libTab = c.dataset.lib; localStorage.setItem("libTab", libTab); renderSide(); if (libTab === "songs") go("songs"); if (libTab === "albums") go("albums"); };
 
 function go(v, arg) { if (v !== "lyrics") lyFsClose(); const h = "#" + v + (arg !== undefined ? "/" + encodeURIComponent(arg) : ""); if (location.hash !== h) location.hash = h; else route(); }
@@ -4397,7 +4438,7 @@ function trackRowHeight(style) {
   const metrics = fontMeasurement.measureText("AgÉgj 音");
   const line = Math.ceil(Math.max(parseFloat(body.lineHeight) || 0,
     (metrics.fontBoundingBoxAscent || 0) + (metrics.fontBoundingBoxDescent || 0)));
-  style.setProperty("--track-line-height", line + "px");
+  style.setProperty("--ui-line-height", line + "px");
   return Math.max(minimum, 2 * line + 8);
 }
 function saveLook() { try { localStorage.setItem("look", JSON.stringify(LOOK)); } catch {} }
@@ -4410,7 +4451,8 @@ function applyLook() {
   if (light !== h.classList.contains("light")) { h.classList.toggle("light", light); visGrad = null; }
   h.classList.toggle("look-bartint", LOOK.bartint !== false);
   if (typeof visPlace === "function") visPlace();
-  const ff = LOOK.font || (SYS.font ? `"${String(SYS.font).replace(/["\\]/g, "")}"` : "");
+  let ff = LOOK.font || (SYS.font ? `"${String(SYS.font).replace(/["\\]/g, "")}"` : "");
+  if (windowsUI && WINDOWS_FONT_NAMES.has(fontName(ff))) ff = '"AudioForge ' + fontName(ff) + '"';
   ff ? st.setProperty("--font", ff + ", system-ui, sans-serif") : st.removeProperty("--font");
   st.setProperty("--lyfs", (+LOOK.lyrics || 30) + "px");
   const rh = trackRowHeight(st);
@@ -4448,7 +4490,9 @@ function lookTint() {
   set(null);
 }
 new MutationObserver(() => requestAnimationFrame(lookTint)).observe($("#view"), { childList: true });
-const FONT_PRESETS = [['"Inter"', "Inter"], ['"Crunchyroll Atyp"', "Crunchyroll Atyp"], ['"Noto Sans"', "Noto Sans"], ['"Adwaita Sans"', "Adwaita Sans"]];
+const WINDOWS_FONT_NAMES = new Set(["Inter", "Noto Sans", "Adwaita Sans"]);
+const FONT_PRESETS = [['"Inter"', "Inter"], ['"Crunchyroll Atyp"', "Crunchyroll Atyp"], ['"Noto Sans"', "Noto Sans"], ['"Adwaita Sans"', "Adwaita Sans"]]
+  .filter(([, name]) => !windowsUI || WINDOWS_FONT_NAMES.has(name));
 const fontName = f => String(f || "").split(",")[0].replace(/["']/g, "").trim();
 function lookPanel(s = {}) {
   const sw = Object.entries(ACCENTS).map(([k, c]) => `<button data-acc="${k}" title="${_t(k)}" style="background:${c[1]}" class="${LOOK.accent === k ? "on" : ""}"></button>`).join("");
@@ -4608,6 +4652,7 @@ const showInstalledUpdate = AudioForgeInstalledUpdate($("#installedUpdateNotice"
 const updateControls = AudioForgeUpdates(api, "/api/updates", _t, $("#updateNotice"));
 loadHealth();
 
+if (windowsUI) document.fonts?.addEventListener("loadingdone", applyLook);
 applyLook(); sysTheme(true);
 if (LOOK.name) api("/api/settings").then(s => s.user_name === LOOK.name.trim().slice(0, 30) || api("/api/settings", { user_name: LOOK.name.trim().slice(0, 30) }, "PUT")).catch(e => toast(e.message));
 

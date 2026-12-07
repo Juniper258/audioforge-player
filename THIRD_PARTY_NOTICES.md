@@ -171,3 +171,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Windows interface fonts
+
+Inter, Noto Sans, and Adwaita Sans are distributed under the SIL Open Font
+License 1.1. The original font files and license notices are in
+player/web/fonts/windows.
+
+- Inter: https://github.com/google/fonts/tree/main/ofl/inter
+- Noto Sans: https://github.com/google/fonts/tree/main/ofl/notosans
+- Adwaita Sans: https://github.com/GNOME/adwaita-fonts/tree/main/sans
