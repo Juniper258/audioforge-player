@@ -70,6 +70,8 @@ class MPV:
             *os.environ.get("AF_MPV_ARGS", "").split(),
             f"--speed={playback_speed(settings)}", "--audio-pitch-correction=yes",
             "--idle=yes", "--no-video", "--audio-display=no", "--no-terminal",
+            *(["--audio-file-auto=no", "--sub-auto=no", "--cover-art-auto=no"]
+              if platform_compat.is_windows() else []),
             "--gapless-audio=weak", f"--input-ipc-server={player_state.SOCK}",
             f"--volume={100 if settings.get('bitperfect') else settings['volume']}",
             f"--script={player_state.HERE / 'music_disks.lua'}", "--keep-open=no", "--title=AudioForge", f"--af={audio_filter(settings)}",
@@ -273,12 +275,12 @@ def artist_spread_shuffle(paths, rng=random):
     return [p for _, p in sorted(placed, key=lambda x: x[0])]
 
 
-def _loadlist(paths, mode):
+def _loadlist(paths, mode, *args):
     m3u = player_state.CACHE / f"queue-{time.time_ns()}.m3u"
     if any(not Path(path).is_absolute() or any(c in path for c in "\r\n\x00") for path in paths):
         raise HTTPException(400, player_state.tr("That file is outside the library"))
     player_state._atomic_write(m3u, ("\n".join(paths) + "\n").encode())
-    mpv.cmd("loadlist", str(m3u), mode, wait=True)
+    mpv.cmd("loadlist", str(m3u), mode, *args, wait=True)
     for old in player_state.CACHE.glob("queue-*.m3u"):
         if old != m3u:
             old.unlink(missing_ok=True)
@@ -293,9 +295,17 @@ def play_paths(paths: list[str], index: int = 0, pos: float = 0, paused: bool = 
         mpv.resume_position = 0
     if pos > 1 or paused:
         mpv.set("pause", True)
-    _loadlist(paths, "replace")
-    n0 = getattr(mpv, "loads", 0)
-    mpv.cmd("playlist-play-index", index, wait=pos > 1)
+    if platform_compat.is_windows() and 0 <= index < len(paths):
+        n0 = getattr(mpv, "loads", 0)
+        mpv.cmd("loadfile", paths[index], "replace", wait=True)
+        if index:
+            _loadlist(paths[:index], "insert-at", 0)
+        if index + 1 < len(paths):
+            _loadlist(paths[index + 1:], "append")
+    else:
+        _loadlist(paths, "replace")
+        n0 = getattr(mpv, "loads", 0)
+        mpv.cmd("playlist-play-index", index, wait=pos > 1)
     if pos > 1:
         for _ in range(100):
             if getattr(mpv, "loads", 0) > n0 and mpv.props.get("path") == paths[index]:

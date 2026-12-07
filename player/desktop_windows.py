@@ -179,7 +179,8 @@ def run_window(root, trial, args=()):
     except ImportError as error:
         windows_startup.log(f"Window libraries unavailable: {error!r}")
         return run_browser(proc, trial)
-    state = {"quit": False, "window": None, "restart": False, "browser_fallback": False}
+    state = {"quit": False, "window": None, "restart": False, "browser_fallback": False, "normal_bounds": None,
+             "fullscreen": False, "fullscreen_bounds": None, "fullscreen_topmost": False}
 
     def show(*_):
         window = state["window"]
@@ -222,6 +223,57 @@ def run_window(root, trial, args=()):
             pass
 
     class Bridge:
+        def window_action(self, action, width=None, height=None):
+            window = state["window"]
+            if (window.get_current_url() or "").split("#", 1)[0] != URL:
+                return
+            if action == "minimize":
+                window.minimize()
+            elif action in ("maximize", "fullscreen"):
+                from System import Action
+                from System.Windows.Forms import Screen
+
+                def leave_fullscreen(native):
+                    if not state["fullscreen"]:
+                        return False
+                    native.TopMost = state["fullscreen_topmost"]
+                    if state["fullscreen_bounds"] is not None:
+                        native.Bounds = state["fullscreen_bounds"]
+                    state["fullscreen"] = False
+                    state["fullscreen_bounds"] = None
+                    return True
+
+                def apply():
+                    native = window.native
+                    was_full = leave_fullscreen(native)
+                    if action == "fullscreen":
+                        if width is True and not was_full:
+                            state["fullscreen_bounds"] = native.Bounds
+                            state["fullscreen_topmost"] = bool(native.TopMost)
+                            native.TopMost = True
+                            native.Bounds = Screen.FromHandle(native.Handle).Bounds
+                            state["fullscreen"] = True
+                        return
+                    if was_full:
+                        return
+                    bounds = state["normal_bounds"]
+                    if bounds is None:
+                        state["normal_bounds"] = native.Bounds
+                        native.Bounds = Screen.FromHandle(native.Handle).WorkingArea
+                    else:
+                        native.Bounds = bounds
+                        state["normal_bounds"] = None
+
+                window.native.Invoke(Action(apply))
+            elif action == "close":
+                if store.read_settings(store.data_dir(), DEFAULTS)["close_to_tray"]:
+                    window.hide()
+                else:
+                    quit_app()
+            elif action == "resize" and type(width) is int and type(height) is int:
+                if state["normal_bounds"] is None:
+                    window.resize(max(560, min(width, 12000)), max(420, min(height, 12000)))
+
         def pick_folder(self, previous=""):
             window = state["window"]
             if (window.get_current_url() or "").split("#", 1)[0] != URL:
@@ -249,7 +301,7 @@ def run_window(root, trial, args=()):
         webview.settings["ALLOW_DOWNLOADS"] = True
     icon.run_detached()
     options = {"minimized": True} if store.read_settings(store.data_dir(), DEFAULTS)["start_minimized"] else {}
-    window = webview.create_window("AudioForge Player", URL, width=1400, height=880, js_api=Bridge(), **options)
+    window = webview.create_window("AudioForge Player", URL, width=1400, height=880, js_api=Bridge(), frameless=True, easy_drag=False, **options)
     state["window"] = window
 
     def closing():
@@ -271,6 +323,7 @@ def run_window(root, trial, args=()):
 
     def on_loaded():
         timeout.cancel()
+        register_window(window)
         update_launcher.mark_started(trial)
         setup_drop()
 
@@ -332,6 +385,45 @@ def main(root, args, trial):
     return run_window(root, trial, args)
 
 
+def window_property():
+    return f"AudioForgePlayer-{PORT}"
+
+
+def register_window(window):
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    user.SetPropW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.HANDLE]
+    handle = int(window.native.Handle.ToInt64())
+    if not user.SetPropW(handle, window_property(), 1):
+        windows_startup.log(f"Could not register the player window: {ctypes.get_last_error()}")
+
+
+def reopen_window():
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.WinDLL("user32")
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    user.GetPropW.argtypes = [wintypes.HWND, wintypes.LPCWSTR]
+    user.GetPropW.restype = wintypes.HANDLE
+    user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user.SetForegroundWindow.argtypes = [wintypes.HWND]
+    marker = window_property()
+
+    @callback_type
+    def visit(handle, _):
+        if not user.GetPropW(handle, marker):
+            return True
+        user.ShowWindow(handle, 9)  # SW_RESTORE
+        user.SetForegroundWindow(handle)
+        return False
+
+    user.EnumWindows(visit, 0)
+
+
 def launch(root, args):
     trial = os.environ.pop(update_launcher.TRIAL, "")
     if not trial:
@@ -356,15 +448,7 @@ def launch(root, args):
         raise ctypes.WinError(error)
     try:
         if error == 183:  # ERROR_ALREADY_EXISTS
-            user = ctypes.WinDLL("user32")
-            user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
-            user.FindWindowW.restype = wintypes.HWND
-            user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-            user.SetForegroundWindow.argtypes = [wintypes.HWND]
-            window = user.FindWindowW(None, "AudioForge Player")
-            if window:
-                user.ShowWindow(window, 9)  # SW_RESTORE
-                user.SetForegroundWindow(window)
+            reopen_window()
             return 0
         return main(root, args, trial)
     finally:

@@ -112,21 +112,33 @@ def _check(cache, installed, now, allowed):
     now = time.time() if now is None else now
     record = cache / "update-check.json"
     source = f"{OWNER}/{REPO}"
+    windows = os.name == "nt"
+    channel = "windows" if windows else None
     try:
         state = store._read(record)
         last = state.get("checked")
-        if state.get("source") == source and isinstance(last, (int, float)) and now - last < DAY:
+        if (state.get("source") == source and state.get("channel") == channel
+                and isinstance(last, (int, float)) and now - last < DAY):
             return parse_release(state.get("release"), installed)
         if not allowed():
             return None
         state = {"checked": now, "source": source}
+        if channel:
+            state["channel"] = channel
         store._write(record, state)
-        with open_url(f"https://api.github.com/repos/{source}/releases/latest") as response:
+        endpoint = "releases?per_page=20" if windows else "releases/latest"
+        with open_url(f"https://api.github.com/repos/{source}/{endpoint}") as response:
             data = response.read(2 * 1024 * 1024 + 1)
         if len(data) > 2 * 1024 * 1024:
             return None
         payload = json.loads(data)
-        release = parse_release(payload, installed)
+        if windows and isinstance(payload, list):
+            candidates = [(release, item) for item in payload
+                          if (release := parse_release(item, installed))]
+            release, payload = max(candidates, default=(None, None),
+                                   key=lambda pair: version_tuple(pair[0]["version"]))
+        else:
+            release = parse_release(payload, installed)
         if release:
             state["release"] = {"tag_name": payload["tag_name"], "assets": [
                 {"name": name, "browser_download_url": url} for name, url in release["downloads"].items()

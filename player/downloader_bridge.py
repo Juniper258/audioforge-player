@@ -57,7 +57,11 @@ def remote_remove(rows, playlist=None):
 
 
 def _find_downloader(local: Path, fallback: str | None) -> Path | None:
-    candidates = [local, Path(fallback).expanduser()] if fallback else [local]
+    candidates = [local]
+    if platform_compat.is_windows():
+        candidates.append(local.parent.parent / "downloader")
+    if fallback:
+        candidates.append(Path(fallback).expanduser())
     for candidate in candidates:
         package = candidate / "audioforge"
         if all((package / module).is_file() for module in ("app.py", "spotify.py", "tidal.py")):

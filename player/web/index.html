@@ -741,6 +741,20 @@ html.windows-ui :is(.card .t, .card .s, .si .t, .si .s, .songmenu button span) {
 html.windows-ui .row .ti { line-height: var(--ui-line-height, 1.4); }
 html.windows-ui .modal { overflow-y: auto; overflow-wrap: anywhere; }
 html.windows-ui .lyl p { line-height: max(1.28em, var(--ui-line-height, 20px)); }
+.desktop-window-actions {
+  position: fixed; inset: 6px 8px auto auto; z-index: 110; display: flex; gap: 2px;
+  color: var(--muted);
+}
+html.desktop-window .top { padding-inline-end: 112px; }
+html.desktop-window #right .rhead { padding-top: 38px; }
+.desktop-window-actions button {
+  inline-size: 32px; block-size: 32px; display: grid; place-items: center; border-radius: 6px;
+}
+.desktop-window-actions button:hover { background: var(--hover); }
+.desktop-window-actions [data-window="close"]:hover { background: #c42b32; color: white; }
+.desktop-window-actions svg { width: 15px; height: 15px; }
+.desktop-window-drag { position: fixed; inset: 0 108px auto 0; z-index: 109; height: 10px; }
+#desktopResize { position: fixed; right: 0; bottom: 0; z-index: 61; width: 12px; height: 12px; cursor: nwse-resize; touch-action: none; }
 </style>
 <style>html,body{touch-action:pan-x pan-y}</style>
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
@@ -794,6 +808,12 @@ html.windows-ui .lyl p { line-height: max(1.28em, var(--ui-line-height, 20px)); 
       <span class="status" id="status"></span>
       <button type="button" class="round changelog-button" id="changelogBell" title="What's new" aria-label="What's new"><svg class="lu" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="changelog-dot" hidden></span></button>
       <button class="round" data-go="settings" title="Settings"><svg class="lu" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <div class="desktop-window-drag pywebview-drag-region" id="desktopDrag" aria-hidden="true" hidden></div>
+      <div class="desktop-window-actions" id="desktopActions" aria-label="Window controls" hidden>
+        <button type="button" data-window="minimize" title="Minimize" aria-label="Minimize"><svg class="lu" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button type="button" data-window="maximize" title="Maximize or restore" aria-label="Maximize or restore"><svg class="lu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+        <button type="button" data-window="close" title="Close window" aria-label="Close window"><svg class="lu" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
     </div>
     <section class="health-banner" id="healthBanner" aria-labelledby="healthTitle" hidden>
       <div class="health-head"><strong id="healthTitle" data-i18n>Missing dependencies</strong>
@@ -838,6 +858,7 @@ html.windows-ui .lyl p { line-height: max(1.28em, var(--ui-line-height, 20px)); 
   </footer>
 </div>
 <div class="lyfs" id="lyfs"><canvas class="lybd" id="lybd" width="16" height="16"></canvas><div class="lyin"><div class="lyh"><b data-i18n>Lyrics</b><span id="lyfsbtns"></span><button class="lypill" id="lyfollow" style="display:none" data-i18n>Follow</button><button class="ibtn" id="lyqbtn" title="Show the queue (Q)"><svg class="lu" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M11 19H3"/><path d="M21 16V5"/><circle cx="18" cy="16" r="3"/></svg></button><button class="ibtn" id="lyedit" title="Edit lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="ibtn" id="lyfull" title="Full screen (F11)"><svg class="lu" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button><button class="ibtn" id="lyshrink" title="Close the lyrics (Esc)"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8"/><path d="M9 19.8V15m0 0H4.2M9 15l-6 6"/><path d="M15 4.2V9m0 0h4.8M15 9l6-6"/><path d="M9 4.2V9m0 0H4.2M9 9 3 3"/></svg></button></div><div class="lyhd" id="lyhd"></div><div class="lyb" id="lyb"><div class="lycov" id="lycov"><div id="lycovArt"></div><div class="t"></div><div class="a"></div></div><div class="lyl" id="lyfsl"></div><div class="lyqp" id="lyqp"></div></div></div></div>
+<div id="desktopResize" aria-hidden="true" hidden></div>
 <div class="toast" id="toast"></div>
 <div class="connbar" id="connbar" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zm0 2v14h8V4zm4 15a1 1 0 100 2 1 1 0 000-2z"/></svg><div class="tx"><b id="connwho"></b><div class="s" id="conntx"></div></div><button id="conngo" data-i18n>Pass to the PC</button></div>
 
@@ -851,6 +872,35 @@ addEventListener("unhandledrejection", e => clog("PROMISE " + (e.reason && (e.re
 const $ = s => document.querySelector(s);
 const windowsUI = /Windows/i.test(navigator.userAgent);
 document.documentElement.classList.toggle("windows-ui", windowsUI);
+function bindDesktopWindow() {
+  if (!windowsUI || !window.pywebview?.api?.window_action) return;
+  const actions = $("#desktopActions"), drag = $("#desktopDrag"), resize = $("#desktopResize");
+  if (!actions.hidden) return;
+  document.documentElement.classList.add("desktop-window");
+  actions.hidden = drag.hidden = resize.hidden = false;
+  const action = (...args) => window.pywebview.api.window_action(...args).catch(error => clog("WINDOW " + error.message));
+  actions.onclick = event => {
+    const button = event.target.closest("[data-window]");
+    if (button) action(button.dataset.window);
+  };
+  drag.ondblclick = () => action("maximize");
+  let gesture = null, frame = 0;
+  resize.onpointerdown = event => {
+    if (event.button !== 0 || gesture) return;
+    gesture = { id: event.pointerId, x: event.screenX, y: event.screenY, w: outerWidth, h: outerHeight };
+    resize.setPointerCapture(event.pointerId);
+  };
+  resize.onpointermove = event => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const { x, y, w, h } = gesture;
+    const width = Math.round(w + event.screenX - x), height = Math.round(h + event.screenY - y);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => action("resize", width, height));
+  };
+  resize.onpointerup = resize.onpointercancel = resize.onlostpointercapture = () => { gesture = null; };
+}
+window.addEventListener("pywebviewready", bindDesktopWindow);
+bindDesktopWindow();
 const api = async (p, body, method) => {
   const r = await fetch(p, body !== undefined ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
@@ -940,10 +990,17 @@ const m3uUi = AudioForgeM3u.attach({
   refresh: async pid => { await loadPlaylists(); renderSide(); go("playlist", pid); }
 });
 async function loadPlaylists() { PLAYLISTS = await api("/api/playlists"); }
+let libraryRequest = 0;
 async function loadLibrary(keepView) {
-  await loadFolders(); await loadPlaylists();
-  const sc0 = await api("/api/scan").catch(() => null);
-  T = FOLDERS.current ? await api("/api/tracks") : [];
+  const request = ++libraryRequest;
+  const [folderState, playlists, sc0, tracks, PH, favorites] = await Promise.all([
+    api("/api/folders"), api("/api/playlists"), api("/api/scan").catch(() => null), api("/api/tracks"),
+    api("/api/artist-photos").catch(() => ({})), api("/api/fav-albums").catch(() => []),
+  ]);
+  if (request !== libraryRequest) return;
+  FOLDERS = folderState;
+  PLAYLISTS = playlists;
+  T = FOLDERS.current ? tracks : [];
   if (sc0 && !sc0.running && sc0.last) lastS = sc0.last;
   byId = new Map(T.map(t => [t.id, t]));
   const A = new Map();
@@ -961,7 +1018,6 @@ async function loadLibrary(keepView) {
     R.get(n).ids.push(t.id);
   }
   artists = [...R.values()].sort((a, b) => b.ids.length - a.ids.length);
-  const PH = await api("/api/artist-photos").catch(() => ({}));
   for (const a of artists) if (PH[a.name]) { a.cover = PH[a.name]; a.photo = true; }
   artistByName = new Map(artists.map(a => [a.name, a]));
   const G = new Map();
@@ -970,7 +1026,7 @@ async function loadLibrary(keepView) {
     G.get(g).ids.push(t.id);
   }
   genres = [...G.values()].sort((a, b) => b.ids.length - a.ids.length);
-  FAVALB = await api("/api/fav-albums").catch(() => []); computeFavAlbums();
+  FAVALB = favorites; computeFavAlbums();
   renderSide(); plSync();
   if (keepView) { drawList(); return; }
   route();
@@ -1907,7 +1963,7 @@ function drawEq(s) {
   document.querySelectorAll("[data-eqp]").forEach(b => b.onclick = () => { const [pre, bands] = EQ_PRESETS[b.dataset.eqp]; drawEq({ ...s, eq_preamp_db: pre, eq_bands_db: bands }); send(); });
 }
 
-const lyr = { id: null, lines: [], synced: false, active: false, cur: -1, joke: "", follow: true, jp: false, mode: null, box: null, fs: false };
+const lyr = { id: null, lines: [], synced: false, active: false, cur: -1, joke: "", follow: true, jp: false, mode: null, box: null, fs: false, full: false };
 let lyRomaji = (() => { try { return localStorage.getItem("lyRomaji") === "1"; } catch { return false; } })();
 const LY_LANGS = [["es", "Español"], ["en", "English"], ["pt", "Português"], ["fr", "Français"], ["de", "Deutsch"], ["it", "Italiano"], ["ja", "日本語"], ["ko", "한국어"]];
 let lyTrans = (() => { try { return localStorage.getItem("lyTrans") === "1"; } catch { return false; } })();
@@ -2092,6 +2148,7 @@ function lyFsClose() {
   if (lkOn()) { const f = $("#lyfs"); f.classList.add("out"); setTimeout(() => f.classList.remove("out"), 170); }
   $("#lyqp").innerHTML = "";
   if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  if (lyr.full) lyFullNative(false);
   lyFullMark(); rMarks();
   lySync(); if (lyr.active) lyRender();
 }
@@ -2139,7 +2196,21 @@ $("#lyqp").onclick = async e => {
   await api("/api/queue/jump", { index: +j.dataset.lyqj }); poll(true);
 };
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function lyFullNative(on) {
+  if (!window.pywebview?.api?.window_action) return false;
+  lyr.full = !!on;
+  window.pywebview.api.window_action("fullscreen", !!on).catch(error => clog("WINDOW " + error.message));
+  $("#lyfull").classList.toggle("on", !!on);
+  $("#lyfull").title = on ? _t("Exit full screen") : _t("Full screen");
+  lyFullMark();
+  return true;
+}
 function lyFullToggle() {
+  if (window.pywebview?.api?.window_action && document.documentElement.classList.contains("desktop-window")) {
+    if (lyr.full) return lyFullNative(false);
+    lyFsOpen();
+    return lyFullNative(true);
+  }
   if (fsEl()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   lyFsOpen();
   const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
@@ -2147,7 +2218,7 @@ function lyFullToggle() {
 }
 $("#lyfull").onclick = () => lyFullToggle();
 function lyFullMark() {
-  const on = !!fsEl() && lyr.fs, h = document.documentElement;
+  const on = (lyr.full || !!fsEl()) && lyr.fs, h = document.documentElement;
   h.classList.toggle("lyfull", on); if (!on) h.classList.remove("barup");
   document[on ? "addEventListener" : "removeEventListener"]("mousemove", lyBarHot, { passive: true });
   setTimeout(() => { if (lyr.fs) lyBackdropPaint(); }, 60);
@@ -2157,9 +2228,9 @@ function lyBarHot(e) {
   if (!up && e.clientY >= innerHeight - 24) h.classList.add("barup");
   else if (up && e.clientY < innerHeight - bar - 30 && !document.querySelector(".menu, .modal-bg")) h.classList.remove("barup");
 }
-for (const ev of ["pageshow", "resize"]) window.addEventListener(ev, () => { if (document.documentElement.classList.contains("lyfull") !== (!!fsEl() && lyr.fs)) lyFullMark(); });
+for (const ev of ["pageshow", "resize"]) window.addEventListener(ev, () => { if (document.documentElement.classList.contains("lyfull") !== ((lyr.full || !!fsEl()) && lyr.fs)) lyFullMark(); });
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
-  const on = !!fsEl(); $("#lyfull").classList.toggle("on", on); lyFullMark();
+  const on = !!fsEl() || lyr.full; $("#lyfull").classList.toggle("on", on); lyFullMark();
   $("#lyfull").title = on ? _t("Exit full screen") : _t("Full screen");
 });
 function vLyrics() { lyFsOpen(); return vHome(); }
@@ -3240,7 +3311,9 @@ async function vDownload() {
   if (DLSRC) dlShow();
   DLSIG = "";
   try { DLST = await af("status"); } catch (e) { $("#dlMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  if (!$("#dlOpts")) return;
   dlStatus(); dlPoll(); dlWatch();
+  if (!$("#dlOpts").classList.contains("hide")) dlOpts();
   if (DLWANT) {
     const u = DLWANT; DLWANT = "";
     if ($("#dlUrl")) { $("#dlUrl").value = u; dlResolve(u); }
@@ -3377,7 +3450,11 @@ function dlDefDest() {
   return c.subfolder && DLSRC && !["track", "search"].includes(DLSRC.kind) ? `${c.download_dir}/${DLSRC.name}` : c.download_dir;
 }
 function dlOpts() {
-  const c = DLST.config;
+  const c = DLST?.config;
+  if (!c) {
+    $("#dlOpts").textContent = _t("Loading…");
+    return;
+  }
   $("#dlOpts").innerHTML = `<div class="dlcard set"><b>${_t("Download options")}</b>
     <label>${_t("Download folder")}<span class="dlform"><input type="text" id="oDir" value="${esc(c.download_dir)}"><button class="secbtn" id="oPick">${_t("Choose…")}</button></span></label>
     <label>${_t("Lyrics folder")}<span class="dlform"><input type="text" id="oLyrDir" value="${esc(c.lyrics_dir || "")}" placeholder="${_t("Empty = Letras/ inside the music folder")}"><button class="secbtn" id="oLyrPick">${_t("Choose…")}</button></span></label>

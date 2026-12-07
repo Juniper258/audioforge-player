@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import stat
 import subprocess
 import threading
 import time
@@ -305,9 +306,59 @@ def _tracks_by_ids(ids, columns):
     return [by_id[i] for i in ids if i in by_id]
 
 
+def _windows_queue_paths(rows, roots):
+    # Windows directory entries already carry the attributes needed for ordinary files.
+    # Resolve each directory once and check reparse points individually.
+    directory_cache = {}
+    paths = []
+    for row in rows:
+        logical = row["path"]
+        path = Path(logical)
+        if not path.is_absolute() or path.suffix.lower() not in player_state.AUDIO or any(c in logical for c in "\r\n\x00"):
+            continue
+        parent = str(path.parent)
+        if parent not in directory_cache:
+            directory_cache[parent] = None
+            physical = disk_runtime._physical_path(parent)
+            if physical is None:
+                continue
+            allowed = [disk_runtime._physical_path(root) for root in roots
+                       if music_disks.relative(parent, root) is not None]
+            resolved = os.path.normcase(os.path.realpath(physical))
+            targets = [os.path.normcase(os.path.realpath(root)) for root in allowed if root]
+            if not any(resolved == root or resolved.startswith(root.rstrip(os.path.sep) + os.path.sep)
+                       for root in targets):
+                continue
+            try:
+                with os.scandir(physical) as entries:
+                    directory_cache[parent] = {entry.name: entry for entry in entries}
+            except OSError:
+                continue
+        entries = directory_cache[parent]
+        if not entries:
+            continue
+        entry = entries.get(path.name)
+        if entry is None:
+            if _library_audio_path(path, roots):
+                paths.append(logical)
+            continue
+        try:
+            info = entry.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        if info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            if _library_audio_path(path, roots):
+                paths.append(logical)
+        elif stat.S_ISREG(info.st_mode):
+            paths.append(logical)
+    return paths
+
+
 def _paths(ids):
     rows = _tracks_by_ids(ids, "path")
     roots = player_state.settings()["folders"]
+    if platform_compat.is_windows() and len(rows) >= 32:
+        return _windows_queue_paths(rows, roots)
     return [row["path"] for row in rows if _library_audio_path(Path(row["path"]), roots)]
 
 

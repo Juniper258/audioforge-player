@@ -27,6 +27,7 @@ def main():
     pid, directory, port = sys.argv[1:]
     watch_parent(int(pid))
     sys.path.insert(0, directory)
+    sys.path.append(os.path.join(directory, "vendor"))
     import uvicorn
 
     uvicorn.run("audioforge.app:app", host="127.0.0.1", port=int(port), access_log=False)

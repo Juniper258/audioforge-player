@@ -53,3 +53,17 @@ log is %LOCALAPPDATA%\audioforge-player\cache\logs\player.log.
 > Package the output directory as a ZIP. Report which checks ran on
 > native Windows. Keep Linux release files and the Linux update channel
 > unchanged.
+
+## Publish a Windows update
+
+Publish the full installer ZIP for new installations. Also ZIP the contents
+of the built app directory at the archive root as audioforge-player-windows.zip.
+The VERSION inside the update archive must match the release tag. Sign the
+update ZIP with the existing project minisign key and attach the resulting
+audioforge-player-windows.zip.minisig to the same GitHub release. Keep the
+signing key outside the checkout and release assets.
+
+The Windows updater checks published releases for a newer version with both
+update assets. It downloads automatically when automatic updates are enabled
+and applies the verified update when AudioForge restarts. Rebuilding the
+same version does not trigger an in-app update.

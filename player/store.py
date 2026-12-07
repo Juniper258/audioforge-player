@@ -65,6 +65,8 @@ def trim_cache(directory, pattern, *, limit, max_age, now=None):
 
 def ensure_data_dir(d: Path) -> None:
     d.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name == "nt":
+        return  # Windows uses the profile directory's inherited ACL.
     os.chmod(d, 0o700)
     for name in SECRET_FILES:
         if (d / name).exists():
