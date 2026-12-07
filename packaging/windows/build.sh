@@ -7,7 +7,9 @@ OUT="${1:-$SRC/dist}"
 CACHE="${AF_PKG_CACHE:-$HOME/.cache/audioforge-packaging}"
 PYTHON="${AF_BUILD_PYTHON:-$SRC/venv/bin/python}"
 [ -x "$PYTHON" ] || PYTHON=python3
-VERSION="$(tr -d '[:space:]' < "$SRC/VERSION")"
+VERSION_FILE="$HERE/VERSION"
+[ -f "$VERSION_FILE" ] || VERSION_FILE="$SRC/VERSION"
+VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
 NAME="audioforge-player-$VERSION-windows"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -30,6 +32,7 @@ PKG="$WORK/$NAME"
 mkdir -p "$PKG/runtime/python" "$PKG/runtime/bin" "$PKG/runtime/licenses"
 
 "$HERE/../tools/payload.sh" "$WORK/payload"
+cp "$VERSION_FILE" "$WORK/payload/VERSION"
 cp -a "$WORK/payload" "$PKG/app"
 
 unzip -q "$PY_ZIP" -d "$PKG/runtime/python"

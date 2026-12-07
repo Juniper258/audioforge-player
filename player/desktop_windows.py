@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 import webbrowser
@@ -178,7 +179,7 @@ def run_window(root, trial, args=()):
     except ImportError as error:
         windows_startup.log(f"Window libraries unavailable: {error!r}")
         return run_browser(proc, trial)
-    state = {"quit": False, "window": None, "restart": False}
+    state = {"quit": False, "window": None, "restart": False, "browser_fallback": False}
 
     def show(*_):
         window = state["window"]
@@ -221,6 +222,14 @@ def run_window(root, trial, args=()):
             pass
 
     class Bridge:
+        def pick_folder(self, previous=""):
+            window = state["window"]
+            if (window.get_current_url() or "").split("#", 1)[0] != URL:
+                return None
+            directory = previous if isinstance(previous, str) and os.path.isdir(previous) else str(Path.home())
+            paths = window.create_file_dialog(webview.FileDialog.FOLDER, directory=directory, allow_multiple=False)
+            return paths[0] if paths else None
+
         def pick_m3u(self):
             from m3u import read_file
 
@@ -250,17 +259,36 @@ def run_window(root, trial, args=()):
         return False
 
     window.events.closing += closing
-    window.events.shown += lambda: update_launcher.mark_started(trial)
-    if hasattr(window.events, "loaded"):
-        window.events.loaded += setup_drop
+    def fallback_if_unloaded():
+        if state["quit"] or window.events.loaded.is_set():
+            return
+        windows_startup.log("WebView2 did not load the player, using the browser")
+        state["browser_fallback"] = True
+        quit_app()
+
+    timeout = threading.Timer(30, fallback_if_unloaded)
+    timeout.daemon = True
+
+    def on_loaded():
+        timeout.cancel()
+        update_launcher.mark_started(trial)
+        setup_drop()
+
+    window.events.loaded += on_loaded
     try:
-        webview.start(storage_path=str(store.cache_dir() / "webview"), private_mode=False)
+        icon_path = root.parent / "app-icon.ico"
+        timeout.start()
+        webview.start(icon=str(icon_path) if icon_path.is_file() else None,
+                      storage_path=str(store.cache_dir() / "webview"), private_mode=False)
     except Exception as error:
         import traceback
         windows_startup.log(f"The window failed, using the browser: {error!r}\n{traceback.format_exc()}")
+        state["browser_fallback"] = True
+    finally:
+        timeout.cancel()
         icon.stop()
+    if state["browser_fallback"]:
         return run_browser(proc, trial)
-    icon.stop()
     stop_server(proc)
     if state["restart"]:
         subprocess.Popen([sys.executable, str(root / "player-app"), *args], cwd=root,

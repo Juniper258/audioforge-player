@@ -246,6 +246,13 @@ def _inventory(system, folders, desktop, info=None):
     binaries = {name: shutil.which(name) for name in ("mpv", "ffmpeg", "ffprobe", "qrencode")}
     if system == "Linux":
         binaries["cava"] = shutil.which("cava")
+    if system == "Windows" and not binaries["qrencode"]:
+        try:
+            import segno
+        except ImportError:
+            pass
+        else:
+            binaries["qrencode"] = segno.__file__
     signatures = {}
     for name, path in binaries.items():
         info = _stat(path)

@@ -177,7 +177,12 @@ def scan():
             except OSError:
                 continue
             if known.get(sp) != mt:
-                info = _read(p)
+                try:
+                    info = _read(p)
+                    added = os.path.getctime(p)
+                except OSError:
+                    scan_state["done"] += 1
+                    continue
                 if info:
                     with player_state._db_lock, player_state.db:
                         if not p.is_file():
@@ -189,7 +194,7 @@ def scan():
                             albumartist=:albumartist,track=:track,disc=:disc,year=:year,genre=:genre,duration=:duration,
                             isrc=:isrc,spotify=:spotify,cover=:cover,lyrics=:lyrics,fmt=:fmt,tracktotal=:tracktotal,
                             gain=CASE WHEN tracks.mtime IS NULL THEN tracks.gain END""",
-                                   info | {"path": sp, "mtime": mt, "added": os.path.getctime(p)})
+                                   info | {"path": sp, "mtime": mt, "added": added})
             scan_state["done"] += 1
         gone = set(known) - seen
         if gone:
