@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8
+
+- Align the favorite heart on album cards. Keep the queue and lyrics queue safe from accidental file deletion by removing their trash shortcuts. On Windows, use WebView2 explicitly and reduce high-DPI rendering work in fullscreen lyrics and the spectrum visualizer.
+
 ## 1.1.7
 
 - Shuffle now varies the order within albums, spreads artists across the queue, and moves recently played tracks back. Duplicate entries only play once per shuffle cycle. The phone player remembers tracks played on that device.

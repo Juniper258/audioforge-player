@@ -72,6 +72,7 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 .card.round-img img, .card.round-img .ph { border-radius: 50%; }
 .hero.hero-round img, .hero.hero-round .ph { border-radius: 50%; }
 .card .t { margin-top: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .s .album-favorite svg { width: 1em; height: 1em; vertical-align: -0.12em; }
 .card .s { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .fab { position: absolute; right: 20px; top: calc(100% - 96px); opacity: 0; transition: opacity .15s; }
 .card:hover .fab, .card:focus-within .fab { opacity: 1; }
@@ -971,7 +972,6 @@ const MI = Object.fromEntries(Object.entries({
   share: '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 21H4"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   video: '<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
 }).map(([k, v]) => [k, LU(v, k === "heartf" ? " luf" : "")]));
@@ -1096,7 +1096,7 @@ function albumSortSelect(onchange) {
 }
 function cardAlbumX(a) {
   const c = albumCompleteness(a);
-  return cardAlbum(a).replace('<div class="s">', `<div class="s">${c.total ? `<span class="pill ${c.ratio >= 1 ? "full" : ""}">${c.have}/${c.total}</span> ` : ""}${isFavAlbum(a) ? IC.heart + " " : ""}`);
+  return cardAlbum(a).replace('<div class="s">', `<div class="s">${c.total ? `<span class="pill ${c.ratio >= 1 ? "full" : ""}">${c.have}/${c.total}</span> ` : ""}${isFavAlbum(a) ? `<span class="album-favorite" role="img" aria-label="${esc(_t("Favorite album"))}">${IC.heart}</span> ` : ""}`);
 }
 function vAlbums(onlyFav) {
   curList = null; pageCtx = { type: "folder", name: (FOLDERS.current || "").split("/").pop() };
@@ -2201,7 +2201,7 @@ async function lyQueueRender(intro) {
   if (!lyr.fs || !lyQ) return;
   const q = await api("/api/queue").catch(() => null); if (!q || !lyr.fs || !lyQ) return;
   queueIds = q.ids; queueIndex = q.index;
-  const si = (t, extra, cls = "") => `<div class="si ${cls}" ${extra}>${img(t.cover)}<div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}</div></div><span class="siact"><button class="ibtn" data-lyrm="${t.id}" title="${_t("Remove from playlist")}">${MI.minus}</button><button class="ibtn" data-lydel="${t.id}" title="${_t("Delete from disk…")}">${MI.trash}</button></span></div>`;
+  const si = (t, extra, cls = "") => `<div class="si ${cls}" ${extra}>${img(t.cover)}<div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}</div></div><span class="siact"><button class="ibtn" data-lyrm="${t.id}" title="${_t("Remove from playlist")}">${MI.minus}</button></span></div>`;
   const cur = byId.get(q.ids[q.index]), next = q.ids.slice(q.index + 1, q.index + 51);
   const box = $("#lyqp"), top = box.scrollTop;
   box.innerHTML = (cur ? `<div class="rsec">${_t("Now playing")}</div>` + si(cur, `data-lyid="${cur.id}" style="--d:0"`, "playing") : "") +
@@ -2219,7 +2219,6 @@ function lyRemoveFromPlaylist(ids) {
 }
 $("#lyqp").onclick = async e => {
   const rm = e.target.closest("[data-lyrm]"); if (rm) { e.stopPropagation(); return lyRemoveFromPlaylist([+rm.dataset.lyrm]); }
-  const dl = e.target.closest("[data-lydel]"); if (dl) { e.stopPropagation(); return removeSongs([+dl.dataset.lydel], true); }
   const j = e.target.closest("[data-lyqj]"); if (!j) return;
   await api("/api/queue/jump", { index: +j.dataset.lyqj }); poll(true);
 };
@@ -2262,7 +2261,7 @@ for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEve
   $("#lyfull").title = on ? _t("Exit full screen") : _t("Full screen");
 });
 function vLyrics() { lyFsOpen(); return vHome(); }
-let _bdKey, _bdSmall = null;
+let _bdKey, _bdSmall = null, _bdPainted;
 function lyBackdrop(key) {
   if (key === _bdKey) return lyBackdropPaint();
   _bdKey = key; _bdSmall = null; lyBackdropPaint();
@@ -2279,8 +2278,13 @@ function lyBackdrop(key) {
   im.src = "/cover/" + key + "?s=2";
 }
 function lyBackdropPaint() {
-  const c = $("#lybd"), box = $("#lyfs"), r = window.devicePixelRatio || 1, w = box.clientWidth, h = box.clientHeight;
+  const c = $("#lybd"), box = $("#lyfs"), r = windowsUI ? 1 : window.devicePixelRatio || 1, w = box.clientWidth, h = box.clientHeight;
   if (!w || !h) return;
+  if (windowsUI) {
+    // The blurred artwork is static until its source or layout size changes.
+    if (_bdPainted?.w === w && _bdPainted.h === h && _bdPainted.art === _bdSmall) return;
+    _bdPainted = { w, h, art: _bdSmall };
+  }
   if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
   c.style.width = w + "px"; c.style.height = h + "px";
   const x = c.getContext("2d"), W = c.width, H = c.height;
@@ -2444,7 +2448,7 @@ async function renderRight() {
   if (rTab === "np") return renderNP();
   if (rTab === "ly") return lyRender();
   rMarks();
-  const qact = id => `<span class="qact"><button class="ibtn" data-qpl="${id}" title="${_t("Remove from playlist")}">${MI.minus}</button><button class="ibtn" data-qdel="${id}" title="${_t("Delete from disk…")}">${MI.trash}</button></span>`;
+  const qact = id => `<span class="qact"><button class="ibtn" data-qpl="${id}" title="${_t("Remove from playlist")}">${MI.minus}</button></span>`;
   const si = (t, extra = "", cls = "") => `<div class="si ${cls}" ${extra}>${img(t.cover)}<div style="min-width:0;flex:1"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}</div></div><span class="du">${fmt(t.duration)}</span>`;
   if (rTab === "r") {
     const rec = await api("/api/recent"); recentIds = rec.recent;
@@ -2539,7 +2543,6 @@ function showCover(key, t) {
 }
 $("#rbody").onclick = async e => {
   const pl = e.target.closest("[data-qpl]"); if (pl) { e.stopPropagation(); return lyRemoveFromPlaylist([+pl.dataset.qpl]); }
-  const dl = e.target.closest("[data-qdel]"); if (dl) { e.stopPropagation(); return removeSongs([+dl.dataset.qdel], true); }
   const rm = e.target.closest("[data-qrm]"); if (rm) { e.stopPropagation(); await api("/api/queue/remove", { index: +rm.dataset.qrm }); return setTimeout(renderRight, 150); }
   const j = e.target.closest("[data-qjump]"); if (j) { await api("/api/queue/jump", { index: +j.dataset.qjump }); return poll(true); }
   const p = e.target.closest("[data-playone]"); if (p) { await api("/api/queue/add", { ids: [+p.dataset.playone], next: true }); await api("/api/control/next", {}); poll(true); }
@@ -2735,7 +2738,7 @@ let visGrad = null, visGradKey = "", visPeak = [];
 function visRGB(c) { const x = document.createElement("canvas").getContext("2d"); x.fillStyle = "#8f7ff0"; x.fillStyle = c; const v = x.fillStyle;
   if (v[0] === "#") return [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); const m = v.match(/[\d.]+/g) || [30, 215, 96]; return m.slice(0, 3).map(Number); }
 function visDraw(vals) {
-  const full = visEl.classList.contains("visfull"), r = window.devicePixelRatio || 1;
+  const full = visEl.classList.contains("visfull"), r = windowsUI && full ? 1 : window.devicePixelRatio || 1;
   const w = full ? visEl.clientWidth : 120, h = full ? visEl.clientHeight : 28;
   if (!w || !h) return;
   if (visEl.width !== Math.round(w * r) || visEl.height !== Math.round(h * r)) { visEl.width = Math.round(w * r); visEl.height = Math.round(h * r); visGrad = null; }

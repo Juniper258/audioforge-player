@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.1.8
+
+- Alinea el corazón de favoritos en las tarjetas de discos. Quita el acceso directo a la papelera de la cola normal y la de Letras para evitar borrar archivos por accidente. En Windows, usa WebView2 y reduce el trabajo de renderizado de las letras a pantalla completa y el visualizador en pantallas de alta densidad.
+
 ## 1.1.7
 
 - El modo aleatorio cambia el orden dentro de cada álbum, reparte los artistas por la cola y deja para más tarde las canciones escuchadas hace poco. Cada pista aparece una sola vez por vuelta. El reproductor del móvil recuerda las pistas escuchadas en ese dispositivo.

@@ -405,7 +405,7 @@ def run_window(root, trial, args=()):
     try:
         icon_path = root.parent / "app-icon.ico"
         timeout.start()
-        webview.start(icon=str(icon_path) if icon_path.is_file() else None,
+        webview.start(gui="edgechromium", icon=str(icon_path) if icon_path.is_file() else None,
                       storage_path=str(store.cache_dir() / "webview-windows"), private_mode=False)
     except Exception as error:
         import traceback
