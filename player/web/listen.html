@@ -3210,15 +3210,56 @@ applyI18n();
   });
 
   function cur() { return S.pos >= 0 ? S.queue[S.order[S.pos]] : null; }
-  function shuffled(n, first) {
-    var a = []; for (var i = 0; i < n; i++) if (i !== first) a.push(i);
-    for (var j = a.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var x = a[j]; a[j] = a[k]; a[k] = x; }
-    return first >= 0 ? [first].concat(a) : a;
+  var shuffleHistory = store.get("af_shuffle_history") || [];
+  function rememberShuffleTrack(track) {
+    if (!track || !track.id || shuffleHistory[0] === track.id) return;
+    shuffleHistory = [track.id].concat(shuffleHistory.filter(function (id) { return id !== track.id; })).slice(0, 128);
+    store.set("af_shuffle_history", shuffleHistory);
+  }
+  function shuffled(queue, first) {
+    var recent = new Set(shuffleHistory), seen = new Set(), fresh = [], heard = [];
+    var order = first >= 0 && first < queue.length ? [first] : [];
+    if (order.length) seen.add(queue[first].id);
+    queue.forEach(function (track, i) {
+      if (seen.has(track.id)) return;
+      seen.add(track.id);
+      (recent.has(track.id) ? heard : fresh).push(i);
+    });
+    function artist(i) { return (queue[i].artist || queue[i].albumartist || String(queue[i].id)).trim().toLowerCase(); }
+    [fresh, heard].forEach(function (pool) {
+      for (var j = pool.length - 1; j > 0; j--) {
+        var k = Math.floor(Math.random() * (j + 1)), x = pool[j];
+        pool[j] = pool[k]; pool[k] = x;
+      }
+      var groups = new Map(), placed = [];
+      pool.forEach(function (i) {
+        var key = artist(i);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(i);
+      });
+      groups.forEach(function (group) {
+        var offset = Math.random();
+        group.forEach(function (index, i) {
+          placed.push({ index: index, at: (i + offset + (Math.random() - 0.5) * 0.3) / group.length });
+        });
+      });
+      placed.sort(function (a, b) { return a.at - b.at; });
+      var next = placed.map(function (entry) { return entry.index; });
+      if (order.length && next.length && artist(order[order.length - 1]) === artist(next[0])) {
+        var alternate = next.findIndex(function (i) { return artist(i) !== artist(next[0]); });
+        if (alternate > 0) {
+          var firstTrack = next[0];
+          next[0] = next[alternate]; next[alternate] = firstTrack;
+        }
+      }
+      order = order.concat(next);
+    });
+    return order;
   }
   function setOrder(keepIdx) {
     var n = S.queue.length;
-    S.order = S.shuffle ? shuffled(n, keepIdx) : Array.from({ length: n }, function (_, i) { return i; });
-    S.pos = S.shuffle ? (keepIdx >= 0 ? 0 : 0) : Math.max(0, keepIdx);
+    S.order = S.shuffle ? shuffled(S.queue, keepIdx) : Array.from({ length: n }, function (_, i) { return i; });
+    S.pos = S.shuffle ? 0 : Math.max(0, keepIdx);
   }
   var openKey = "";
   function playList(rows, idx, shuffle) {
@@ -3436,7 +3477,9 @@ applyI18n();
   function s2position(i, base, event) {
     s2.base = base;
     if (S.pos !== i) {
-      S.pos = i; plog(event, { i: i, raw: s2raw() }); s2track();
+      S.pos = i;
+      if (!au.paused && S.want) rememberShuffleTrack(cur());
+      plog(event, { i: i, raw: s2raw() }); s2track();
     } else {
       paintTime(); positionState();
     }
@@ -3628,7 +3671,7 @@ applyI18n();
     else retryAudio("error");
   }
   au.addEventListener("error", function () { if (au.error) recoverAudioError(); });
-  au.addEventListener("playing", function () { resetRecovery(); wd.n = 0; s2poll(); });
+  au.addEventListener("playing", function () { resetRecovery(); wd.n = 0; rememberShuffleTrack(cur()); s2poll(); });
   try {
     if (navigator.audioSession) {
       navigator.audioSession.type = "playback";

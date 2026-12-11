@@ -55,48 +55,6 @@ def up(path="api/state"):
         return False
 
 
-def kwin_script(name, js, run=True):
-    """Load (and run) a KWin script; run=False only unloads it. Does nothing outside KDE."""
-    import tempfile
-    from gi.repository import Gio
-    try:
-        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-        call = lambda path, iface, meth, args, ret=None: bus.call_sync("org.kde.KWin", path, iface, meth, args,
-                                                                       ret, Gio.DBusCallFlags.NONE, 2000, None)
-        if not run:
-            call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", GLib.Variant("(s)", (name,)))
-            return
-        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-            f.write(js)
-        try:
-            sid = call("/Scripting", "org.kde.kwin.Scripting", "loadScript", GLib.Variant("(ss)", (f.name, name)),
-                       GLib.VariantType("(i)")).unpack()[0]
-            call("/Scripting/Script%d" % sid, "org.kde.kwin.Script", "run", None)
-        finally:
-            os.unlink(f.name)
-    except Exception as e:
-        print("KWin:", e, file=sys.stderr)
-
-
-def no_border(on):
-    """Removes/restores KDE's border on this window (GTK3 on Wayland cannot remove the one KWin draws).
-    When it is removed, KWin remembers where the big window was and puts it back when the border returns."""
-    me = "for (const w of workspace.windowList()) if (w.resourceClass == %s && w.pid == %d)" % (
-        json.dumps(GLib.get_prgname()), os.getpid())
-    keep, once = "audioforge-mini-%d" % os.getpid(), "audioforge-mini-off-%d" % os.getpid()
-    if on:
-        kwin_script(keep, me + """ {
-            const g = w.frameGeometry, saved = { x: g.x, y: g.y, width: g.width, height: g.height };
-            w.noBorder = true;
-            const back = () => { if (w.noBorder) return; w.decorationChanged.disconnect(back); w.frameGeometry = saved; };
-            w.decorationChanged.connect(back);
-        }""")
-    else:
-        kwin_script(once, me + " w.noBorder = false;")
-        kwin_script(once, "", run=False)
-        GLib.timeout_add(2000, lambda: kwin_script(keep, "", run=False) or False)
-
-
 BUS = "io.audioforge.PlayerWindow"
 
 
@@ -229,6 +187,8 @@ def main():
         return
     proc = start_server()
     win = Gtk.Window(title="AudioForge Player"); win.set_default_size(1400, 880); win.set_icon_name("audioforge-player")
+    # An empty client-side titlebar keeps GTK resize borders on Wayland and X11.
+    win.set_titlebar(Gtk.Box())
     mps = WebKit2.MemoryPressureSettings.new()
     mps.set_memory_limit(200); mps.set_conservative_threshold(0.4); mps.set_strict_threshold(0.6); mps.set_poll_interval(5)
     WebKit2.WebsiteDataManager.set_memory_pressure_settings(mps)
@@ -321,48 +281,44 @@ def main():
     press = {}
     web.connect("button-press-event", lambda _w, ev: press.__setitem__("ev", ev.copy()) or False)
 
+    def drag_window():
+        ev = press.pop("ev", None)
+        if ev is None or ev.button.button != 1:
+            return
+        _, x, y = ev.get_root_coords()
+        win.get_window().begin_move_drag_for_device(ev.get_device(), 1, int(x), int(y), ev.get_time())
+        rel = Gdk.Event.new(Gdk.EventType.BUTTON_RELEASE)
+        button = rel.button
+        button.window, button.send_event, button.time = ev.button.window, True, ev.get_time()
+        button.x, button.y, button.x_root, button.y_root = ev.button.x, ev.button.y, x, y
+        button.button, button.state = 1, Gdk.ModifierType.BUTTON1_MASK
+        rel.set_device(ev.get_device())
+        web.event(rel)
+
     def mini(_ucm, msg):
+        if (web.get_uri() or "").split("#", 1)[0] != URL:
+            return
         d = json.loads(msg.get_js_value().to_string())
         if d.get("drag"):
-            ev = press.get("ev")
-            if ev:
-                _, x, y = ev.get_root_coords()
-                win.get_window().begin_move_drag_for_device(ev.get_device(), 1, int(x), int(y), ev.get_time())
-                rel = Gdk.Event.new(Gdk.EventType.BUTTON_RELEASE)
-                b = rel.button
-                b.window, b.send_event, b.time = ev.button.window, True, ev.get_time()
-                b.x, b.y, b.x_root, b.y_root, b.button = ev.button.x, ev.button.y, x, y, 1
-                b.state = Gdk.ModifierType.BUTTON1_MASK
-                rel.set_device(ev.get_device())
-                web.event(rel)
+            drag_window()
         elif d.get("on"):
             if "size" not in saved:
                 saved["size"] = win.get_size()
                 saved["max"] = win.is_maximized()
                 if saved["max"]:
                     win.unmaximize()
-                no_border(True)
-            win.set_resizable(False)
-            win.set_size_request(int(d["w"]), int(d["h"]))
+            web.set_size_request(int(d["w"]), int(d["h"]))
             win.resize(int(d["w"]), int(d["h"]))
         elif d.get("minimize"):
             win.iconify()
         elif "size" in saved:
             web.set_tooltip_text(None)
-            win.set_size_request(-1, -1)
-            win.set_resizable(True)
-            win.resize(*saved["size"])
-            mx, sz = saved["max"], saved["size"]
+            web.set_size_request(-1, -1)
+            if saved["max"]:
+                win.maximize()
+            else:
+                win.resize(*saved["size"])
             saved.clear()
-
-            def back():
-                no_border(False)
-                if mx:
-                    win.maximize()
-                else:
-                    GLib.timeout_add(400, lambda: win.resize(*sz) or False)
-                return False
-            GLib.timeout_add(150, back)
 
     ucm.connect("script-message-received::mini", mini)
     def open_external(_w, action):
@@ -411,6 +367,24 @@ def main():
             Gtk.main_quit()
         return True
 
+    def window_action(_ucm, msg):
+        if (web.get_uri() or "").split("#", 1)[0] != URL or saved:
+            return
+        action = msg.get_js_value().to_string()
+        if action == "minimize":
+            win.iconify()
+        elif action == "maximize":
+            if win.is_maximized():
+                win.unmaximize()
+            else:
+                win.maximize()
+        elif action == "close":
+            win.close()
+        elif action == "drag":
+            drag_window()
+
+    ucm.register_script_message_handler("desktopWindow")
+    ucm.connect("script-message-received::desktopWindow", window_action)
     win.connect("delete-event", closing)
     menu = Gtk.Menu()
     for label, fn in ((tr("Show AudioForge Player"), show), (None, None),

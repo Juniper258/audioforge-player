@@ -253,26 +253,46 @@ def _spread(items, key, rng):
     return out
 
 
-def artist_spread_shuffle(paths, rng=random):
-    if len(paths) < 3:
-        p = list(paths); rng.shuffle(p); return p
+def artist_spread_shuffle(paths, rng=random, previous=None):
+    """Shuffle distinct tracks, spacing artists and moving recent listens back."""
+    paths = list(dict.fromkeys(paths))
+    if len(paths) < 2:
+        return paths
     meta = {r["path"]: r for r in player_state.q("SELECT path, artist, albumartist, album FROM tracks")}
     recent = {r["path"] for r in player_state.q("SELECT DISTINCT path FROM plays WHERE ts > ?", (time.time() - 86400,))}
 
-    def artist(p):
-        m = meta.get(p) or {}
-        return (artist_names.split_artists(m.get("artist") or m.get("albumartist")) or ["?"])[0].casefold()
+    def artist(path):
+        tags = meta.get(path) or {}
+        name = artist_names.split_artists(tags.get("artist") or tags.get("albumartist"))
+        return name[0].casefold() if name else path
 
-    by_artist: dict = {}
-    for p in paths:
-        by_artist.setdefault(artist(p), []).append(p)
-    ordered = []
-    for g in by_artist.values():
-        inner = sorted(_spread(g, lambda p: (meta.get(p) or {}).get("album") or "", rng), key=lambda x: x[0])
-        ordered.extend(p for _, p in inner)
-    placed = _spread(ordered, artist, rng)
-    placed = [(pos + (1.0 if p in recent else 0.0), p) for pos, p in placed]
-    return [p for _, p in sorted(placed, key=lambda x: x[0])]
+    def album(path):
+        return ((meta.get(path) or {}).get("album") or path).casefold()
+
+    result = []
+    for pool in ([p for p in paths if p not in recent], [p for p in paths if p in recent]):
+        rng.shuffle(pool)
+        by_artist = {}
+        for path in pool:
+            by_artist.setdefault(artist(path), []).append(path)
+        tracks = [
+            path for group in by_artist.values()
+            for _, path in sorted(_spread(group, album, rng), key=lambda pair: pair[0])
+        ]
+        ordered = [path for _, path in sorted(_spread(tracks, artist, rng), key=lambda pair: pair[0])]
+        if not ordered:
+            continue
+        last = result[-1] if result else previous
+        if last and artist(ordered[0]) == artist(last):
+            for i, path in enumerate(ordered[1:], 1):
+                if artist(path) != artist(last):
+                    ordered[0], ordered[i] = ordered[i], ordered[0]
+                    break
+            else:
+                if len(ordered) > 1 and ordered[0] == last:
+                    ordered[0], ordered[1] = ordered[1], ordered[0]
+        result.extend(ordered)
+    return result
 
 
 def _loadlist(paths, mode, *args):
@@ -328,7 +348,8 @@ def play_context(paths, start, ctype, name, shuffle=None, pos=0, paused=False):
     ctx.update(type=ctype, name=name, original=list(paths), shuffle=shuffle)
     if shuffle:
         first = [paths[start]] if start is not None and 0 <= start < len(paths) else []
-        rest = artist_spread_shuffle([p for p in paths if not first or p != first[0]])
+        rest = artist_spread_shuffle([p for p in paths if not first or p != first[0]],
+                                     previous=first[0] if first else mpv.props.get("path"))
         play_paths(first + rest, 0, pos, paused)
     else:
         play_paths(paths, start or 0, pos, paused)
@@ -346,7 +367,7 @@ def set_shuffle(on: bool):
     orig = ctx["original"]
     mpv.cmd("playlist-clear", wait=True)
     if on:
-        rest = artist_spread_shuffle([p for p in orig if p != cur])
+        rest = artist_spread_shuffle([p for p in orig if p != cur], previous=cur)
     else:
         i = orig.index(cur) if cur in orig else -1
         rest = orig[i + 1:] + (orig[:max(i, 0)] if ctx["type"] in ("folder", "songs") else [])

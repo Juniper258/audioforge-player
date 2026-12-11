@@ -1,7 +1,13 @@
 # Changelog
 
+## 1.1.7
+
+- Shuffle now varies the order within albums, spreads artists across the queue, and moves recently played tracks back. Duplicate entries only play once per shuffle cycle. The phone player remembers tracks played on that device.
+
 ## 1.1.5
 
+- On Linux, minimize, maximize, restore, and close the player using the same integrated top-right controls as Windows. Drag the top edge to move the window.
+- Open the Linux mini player from the playback bar and return to the previous window size.
 - Serve the original embedded artwork in large web-player views and keep thumbnails in track lists.
 - Make phone connection QR codes scale cleanly with a standard quiet zone.
 - Add a native Windows mini player with a playback-bar shortcut and restore its previous window size when leaving mini mode.
