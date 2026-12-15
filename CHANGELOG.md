@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8
+
+- In lyrics view, use × to remove an upcoming song from the queue without changing the playlist. Spotify and Tidal labels now line up with their icons in the copy link menu.
+
 ## 1.1.7
 
 - Shuffle now varies the order within albums, spreads artists across the queue, and moves recently played tracks back. Duplicate entries only play once per shuffle cycle. The phone player remembers tracks played on that device.

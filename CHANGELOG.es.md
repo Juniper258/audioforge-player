@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.1.8
+
+- En la vista de letras, la × quita una canción de las siguientes en la cola sin modificar la playlist. En «Copiar enlace», Spotify y Tidal quedan alineados con sus iconos.
+
 ## 1.1.7
 
 - El modo aleatorio cambia el orden dentro de cada álbum, reparte los artistas por la cola y deja para más tarde las canciones escuchadas hace poco. Cada pista aparece una sola vez por vuelta. El reproductor del móvil recuerda las pistas escuchadas en ese dispositivo.

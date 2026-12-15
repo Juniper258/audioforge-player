@@ -243,7 +243,7 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 .linksmenu .lmh { padding: 8px 12px 6px; font-size: 12px; color: var(--muted, #aaa); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .linksmenu .lmh b { color: var(--text, #fff); }
 .linksmenu .lmw { padding: 6px 12px 10px; font-size: 13px; color: var(--muted, #aaa); }
-.linksmenu button { display: flex; align-items: center; gap: 10px; }
+.menu.linksmenu button { display: flex; align-items: center; gap: 10px; }
 .folderbar { display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:99px; background:var(--hover); font-size:13px; max-width:280px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
 .folderbar:hover { background:#30303c; }
 .welcome { max-width: 900px; margin: 40px auto; text-align: center; }
@@ -661,8 +661,6 @@ html.look-anim .lyfs.on { animation: lyfsIn .2s ease-out both; }
 .lyfs .lyqp .si { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r1); cursor: pointer; }
 .lyfs .lyqp .si:hover { background: #ffffff1a; }
 .lyfs .lyqp .si > div { flex: 1; }
-.lyfs .lyqp .siact { display: none; gap: 2px; flex: none; } .lyfs .lyqp .si:hover .siact { display: flex; }
-.lyfs .lyqp .siact .ibtn { width: 28px; height: 28px; }
 .lyfs .lyqp .si img, .lyfs .lyqp .si .ph { width: 40px; height: 40px; border-radius: 4px; flex: none; object-fit: cover; }
 .lyfs .lyqp .si .t { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lyfs .lyqp .si .s { font-size: 12px; color: #ffffffa6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2197,15 +2195,18 @@ function lyQueueSet(on) {
     _lyqT = setTimeout(() => { fs.classList.remove("q", "qout"); $("#lyqp").innerHTML = ""; }, 180);
   } else { fs.classList.remove("q"); $("#lyqp").innerHTML = ""; }
 }
+function queueRemoveButton(index) {
+  return `<button class="x qx" data-qrm="${index}" title="${_t("Remove from queue")}">${IC.x}</button>`;
+}
 async function lyQueueRender(intro) {
   if (!lyr.fs || !lyQ) return;
   const q = await api("/api/queue").catch(() => null); if (!q || !lyr.fs || !lyQ) return;
   queueIds = q.ids; queueIndex = q.index;
-  const si = (t, extra, cls = "") => `<div class="si ${cls}" ${extra}>${img(t.cover)}<div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}</div></div><span class="siact"><button class="ibtn" data-lyrm="${t.id}" title="${_t("Remove from playlist")}">${MI.minus}</button></span></div>`;
+  const si = (t, extra, cls = "", action = "") => `<div class="si ${cls}" ${extra}>${img(t.cover)}<div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}</div></div>${action}</div>`;
   const cur = byId.get(q.ids[q.index]), next = q.ids.slice(q.index + 1, q.index + 51);
   const box = $("#lyqp"), top = box.scrollTop;
   box.innerHTML = (cur ? `<div class="rsec">${_t("Now playing")}</div>` + si(cur, `data-lyid="${cur.id}" style="--d:0"`, "playing") : "") +
-    (next.length ? `<div class="rsec">${_t("Up next")} · ${q.ids.length - q.index - 1}</div>` + next.map((id, k) => { const t = byId.get(id); return t ? si(t, `data-lyqj="${q.index + 1 + k}" data-lyid="${id}" draggable="true"${k < 14 ? ` style="--d:${k + 1}"` : ""}`) : ""; }).join("")
+    (next.length ? `<div class="rsec">${_t("Up next")} · ${q.ids.length - q.index - 1}</div>` + next.map((id, k) => { const t = byId.get(id); return t ? si(t, `data-lyqj="${q.index + 1 + k}" data-lyid="${id}" draggable="true"${k < 14 ? ` style="--d:${k + 1}"` : ""}`, "", queueRemoveButton(q.index + 1 + k)) : ""; }).join("")
       : `<div class="rsec" style="text-transform:none;font-weight:400">${_t("Nothing else in the queue.")}</div>`);
   box.scrollTop = top;
   if (intro && lkOn()) { box.classList.add("qin"); setTimeout(() => box.classList.remove("qin"), 800); }
@@ -2218,7 +2219,12 @@ function lyRemoveFromPlaylist(ids) {
   return plRemove(pl.id, ids);
 }
 $("#lyqp").onclick = async e => {
-  const rm = e.target.closest("[data-lyrm]"); if (rm) { e.stopPropagation(); return lyRemoveFromPlaylist([+rm.dataset.lyrm]); }
+  const rm = e.target.closest("[data-qrm]");
+  if (rm) {
+    e.stopPropagation();
+    await api("/api/queue/remove", { index: +rm.dataset.qrm });
+    return setTimeout(() => { lyQueueRender(); renderRight(); }, 150);
+  }
   const j = e.target.closest("[data-lyqj]"); if (!j) return;
   await api("/api/queue/jump", { index: +j.dataset.lyqj }); poll(true);
 };
@@ -2460,7 +2466,7 @@ async function renderRight() {
   const next = q.ids.slice(q.index + 1, q.index + 101);
   const from = cur && S.ctx && S.ctx.name ? `<div class="rsec" style="font-weight:400">${_t("Playing from")} <b style="color:var(--text)">${esc(S.ctx.name)}</b>${S.shuffle ? " · " + _t("shuffle") : ""}</div>` : "";
   $("#rbody").innerHTML = from + (cur ? `<div class="rsec">${_t("Now playing")}</div>` + si(cur, "", "playing") + qact(cur.id) + "</div>" : `<div class="empty">${_t("The queue is empty.")}<br>${_t("Double-click a song.")}</div>`) +
-    (next.length ? `<div class="rsec">${_t("Up next")} <span style="font-weight:400">· ${q.ids.length - q.index - 1}</span></div>` + next.map((id, k) => { const t = byId.get(id); return t ? si(t, `data-qjump="${q.index + 1 + k}" draggable="true"`) + qact(id) + `<button class="x qx" data-qrm="${q.index + 1 + k}" title="${_t("Remove from queue")}">${IC.x}</button></div>` : ""; }).join("") : "");
+    (next.length ? `<div class="rsec">${_t("Up next")} <span style="font-weight:400">· ${q.ids.length - q.index - 1}</span></div>` + next.map((id, k) => { const t = byId.get(id); return t ? si(t, `data-qjump="${q.index + 1 + k}" draggable="true"`) + qact(id) + `${queueRemoveButton(q.index + 1 + k)}</div>` : ""; }).join("") : "");
 }
 const _info = new Map(), _ainfo = new Map();
 const AR_TYPE = { Group: _t("Group"), Person: _t("Artist"), Orchestra: _t("Orchestra"), Choir: _t("Choir"), Character: _t("Character"), Other: "" };
