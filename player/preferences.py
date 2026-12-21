@@ -75,7 +75,7 @@ def put_settings(body: dict):
         if s["current"] not in s["folders"]:
             s = player_state.save_settings({"current": s["folders"][0] if s["folders"] else ""})
         disk_runtime._refresh_disks()
-        threading.Thread(target=library.scan, daemon=True).start()
+        library.rescan()
     if body.get("online_artist_photos") is True:
         threading.Thread(target=artist_metadata.fill_artist_photos, daemon=True).start()
     playback.discord.poke()

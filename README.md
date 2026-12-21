@@ -108,7 +108,7 @@ To use a browser, start the server and open `http://127.0.0.1:47661/`.
 venv/bin/python -m uvicorn server:app --app-dir player --port 47661
 ```
 
-Add a music folder in Settings to index it. To use the phone interface, enable it in Settings and open the link shown there. The phone server uses port 47662 by default.
+In **Settings → Library → Music folders**, choosing **Add folder** saves and selects the directory immediately on desktop. For typed paths, choose **Save folders**. The desktop shows one active music folder at a time. Switch folders to revisit an earlier selection. To use the phone interface, enable it in Settings and open the link shown there. The phone server uses port 47662 by default.
 
 In **Settings → Library → Lyrics sources**, add folders of `.lrc` or `.txt` files named after the audio files. Enable and order sources, then select **Save folders**. The phone has the same controls under **Settings → Lyrics**. Add folders outside the music library on the PC.
 

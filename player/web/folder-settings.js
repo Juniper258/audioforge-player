@@ -1,4 +1,4 @@
-window.folderSettings = function (host, { title, folders, sources, t, save, pick, notify }) {
+window.folderSettings = function (host, { title, folders, sources, t, save, pick, register, notify }) {
   const sourceLabels = {
     sidecar: "Lyrics beside the music",
     embedded: "Embedded lyrics",
@@ -98,19 +98,27 @@ window.folderSettings = function (host, { title, folders, sources, t, save, pick
   add.onclick = async () => {
     const path = (await pick(paths().at(-1) || ""))?.trim();
     if (!path || !host.isConnected) return;
-    input.value = [...new Set([...paths(), path])].join("\n");
-    refresh();
+    add.disabled = submit.disabled = true;
+    try {
+      const selected = register ? await register(path) : path;
+      input.value = [...new Set([...paths(), selected])].join("\n");
+      refresh();
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      add.disabled = submit.disabled = false;
+    }
   };
   submit.onclick = async () => {
     refresh();
-    submit.disabled = true;
+    add.disabled = submit.disabled = true;
     try {
       await save(ordered || paths());
       notify(t("Folders saved"));
     } catch (error) {
       notify(error.message);
     } finally {
-      submit.disabled = false;
+      add.disabled = submit.disabled = false;
     }
   };
   if (ordered) {

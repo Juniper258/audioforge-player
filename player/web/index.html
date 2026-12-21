@@ -1015,8 +1015,10 @@ async function loadPlaylists() { PLAYLISTS = await api("/api/playlists"); }
 let libraryRequest = 0;
 async function loadLibrary(keepView) {
   const request = ++libraryRequest;
-  const [folderState, playlists, sc0, tracks, PH, favorites] = await Promise.all([
-    api("/api/folders"), api("/api/playlists"), api("/api/scan").catch(() => null), api("/api/tracks"),
+  // A scan that finishes during the track query still needs a final refresh.
+  const sc0 = await api("/api/scan").catch(() => null);
+  const [folderState, playlists, tracks, PH, favorites] = await Promise.all([
+    api("/api/folders"), api("/api/playlists"), api("/api/tracks"),
     api("/api/artist-photos").catch(() => ({})), api("/api/fav-albums").catch(() => []),
   ]);
   if (request !== libraryRequest) return;
@@ -1884,7 +1886,22 @@ function vSettings(section) {
     $("#slang").onchange = async () => { await api("/api/settings", { lang: $("#slang").value }, "PUT"); location.reload(); };
     const folderControls = { t: _t, pick: previous => chooseFolder(previous || s.folders[0] || ""), notify: toast };
     folderSettings($("#musicFolderSettings"), { ...folderControls, title: "Music folders", folders: s.folders,
-      save: folders => api("/api/settings", { folders }, "PUT") });
+      register: async path => {
+        const result = await api("/api/folders", {path});
+        s.folders = result.folders.map(folder => folder.path);
+        scanBusy = true;
+        await loadLibrary(true);
+        toast(_t("Reading the folder…"));
+        return result.current;
+      },
+      save: async folders => {
+        const added = folders.filter(path => !s.folders.includes(path));
+        const patch = added.length ? {folders, current:added.at(-1)} : {folders};
+        const result = await api("/api/settings", patch, "PUT");
+        s.folders = result.folders;
+        scanBusy = true;
+        await loadLibrary(true);
+      } });
     folderSettings($("#lyricsFolderSettings"), { ...folderControls, title: "Lyrics sources",
       folders: s.lyrics_sources.filter(source => source.kind === "folder").map(source => source.path),
       sources: s.lyrics_sources, save: async lyrics_sources => {
@@ -3110,8 +3127,17 @@ async function pollState(force) {
     const st = await api("/api/scan").catch(() => null);
     scanBusy = !!(st && st.running);
     setText("#status", scanBusy ? _t("Reading library… {a}/{b}", { a: st.done, b: st.total }) : _t("{n} songs", { n: T.length }));
-    if (st && st.running && st.done > 0 && !T.length) await loadLibrary(true);
-    if (st && !st.running && st.last && st.last !== lastS) { lastS = st.last; await loadLibrary(true); }
+    if (st && (st.running ? st.done > 0 && !T.length : st.last && st.last !== lastS)) {
+      const before = T, previous = FOLDERS.current;
+      await loadLibrary(true);
+      const view = location.hash.slice(1).split("/")[0] || "home";
+      if (view === "folders" || (["home","songs","albums","favalbums","favorites"].includes(view)
+          && (previous !== FOLDERS.current || before.length !== T.length || before.some((t,i) => t.id !== T[i].id)))) {
+        const top = $("#main").scrollTop;
+        route();
+        $("#main").scrollTop = top;
+      }
+    }
   }
 }
 function connPaint(r) {

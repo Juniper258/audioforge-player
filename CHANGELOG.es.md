@@ -2,6 +2,7 @@
 
 ## 1.2.1
 
+- Al elegir una carpeta de música en los ajustes de escritorio, se guarda y se selecciona de inmediato. Si cambias las carpetas durante el escaneo, AudioForge vuelve a leer la biblioteca y actualiza la lista de canciones al terminar.
 - En Linux x86-64 puedes usar el AppImage portátil con Python, mpv y FFmpeg incluidos. Si la ventana de escritorio no está disponible, se abre en tu navegador predeterminado.
 - Las secciones de ajustes mantienen el estilo elegido en Bordes al abrirse, y la lista de ajustes se ve más limpia. El botón del minirreproductor ahora está en Apariencia en vez de en su propia sección Más.
 - Las páginas de álbum en escritorio ya no muestran la fecha de salida debajo de las canciones. El reproductor web del teléfono sí la sigue mostrando.

@@ -163,6 +163,7 @@ def _probe_music_file(path):
 
 
 _scan_claim = threading.Lock()
+_scan_pending = False
 
 
 def alias_folders(roots):
@@ -208,85 +209,97 @@ def _scan_files(root, onerror):
 
 
 def scan():
-    if not _scan_claim.acquire(blocking=False):
-        return
-    scan_state.update(running=True, done=0, total=0)
-    try:
-        files = {}
-        failed = set()
-        disk_runtime._refresh_disks()
-        st = player_state.settings()
-        order = ([st["current"]] if st["current"] else []) + [f for f in st["folders"] if f != st["current"]]
-        scanned_roots = {folder: disk_runtime._physical_path(folder) for folder in order}
-        aliases = alias_folders(scanned_roots)
-        for folder, physical in scanned_roots.items():
-            if physical is None:
-                failed.add(folder)
-                continue
-            if folder in aliases:
-                continue
-            root = Path(physical)
-            try:
-                lyrics_files.sweep_lyrics(root)
-            except OSError:
-                failed.add(folder)
-                continue
-            for p, info in _scan_files(root, lambda exc: failed.add(folder)):
-                files[str(Path(folder) / p.relative_to(root))] = (p, info)
-        scan_state["total"] = len(files)
-        known = {r["path"]: r["mtime"] for r in player_state.q("SELECT path, mtime FROM tracks")}
-        seen = set()
-        for sp, (p, file_info) in files.items():
-            seen.add(sp)
-            mt = file_info.st_mtime
-            if known.get(sp) != mt:
-                try:
-                    info = _read(p)
-                    added = file_info.st_ctime
-                except OSError:
-                    scan_state["done"] += 1
-                    continue
-                if info:
-                    with player_state._db_lock, player_state.db:
-                        if not p.is_file():
-                            continue
-                        player_state.db.execute("""INSERT INTO tracks(path,mtime,title,artist,album,albumartist,track,disc,year,genre,duration,
-                            isrc,spotify,cover,lyrics,added,fmt,tracktotal) VALUES(:path,:mtime,:title,:artist,:album,:albumartist,:track,:disc,
-                            :year,:genre,:duration,:isrc,:spotify,:cover,:lyrics,:added,:fmt,:tracktotal)
-                            ON CONFLICT(path) DO UPDATE SET mtime=:mtime,title=:title,artist=:artist,album=:album,
-                            albumartist=:albumartist,track=:track,disc=:disc,year=:year,genre=:genre,duration=:duration,
-                            isrc=:isrc,spotify=:spotify,cover=:cover,lyrics=:lyrics,fmt=:fmt,tracktotal=:tracktotal,
-                            gain=CASE WHEN tracks.mtime IS NULL THEN tracks.gain END""",
-                                   info | {"path": sp, "mtime": mt, "added": added})
-            scan_state["done"] += 1
-        gone = set(known) - seen
-        if gone:
-            disk_runtime._refresh_disks()
-            unavailable = failed | {folder for folder, physical in scanned_roots.items()
-                                    if disk_runtime._physical_path(folder) != physical}
-            gone = {path for path in gone if not any(music_disks.relative(path, folder) is not None
-                                                     for folder in unavailable)}
-        stale = {} if failed else {path: folder for path in known if path not in seen
-                                   for folder in aliases if music_disks.relative(path, folder) is not None}
-        gone -= set(stale)
-        with player_state._db_lock, player_state.db:
-            for path, folder in stale.items():
-                twin = str(Path(aliases[folder]) / music_disks.relative(path, folder))
-                for table in ("plays", "playlist_items"):
-                    player_state.db.execute(f"UPDATE {table} SET path=? WHERE path=?", (twin, path))
-                player_state.db.execute("UPDATE OR IGNORE favorites SET path=? WHERE path=?", (twin, path))
-                player_state.db.execute("DELETE FROM favorites WHERE path=?", (path,))
-                player_state.db.execute("DELETE FROM tracks WHERE path=?", (path,))
-            if gone and len(gone) < len(known) * 0.5:
-                player_state.db.executemany("DELETE FROM tracks WHERE path=?", [(g,) for g in gone])
-            libtools.refresh_duplicate_ignores(player_state.db)
-    except Exception:
-        traceback.print_exc()
-        return
-    finally:
-        scan_state.update(running=False, last=time.time())
-        _scan_claim.release()
+    with _scan_claim:
+        if scan_state["running"]:
+            return
+        scan_state.update(running=True, done=0, total=0)
+    _scan_worker()
 
+
+def _scan_worker():
+    global _scan_pending
+    while True:
+        try:
+            _scan_once()
+        except Exception:
+            traceback.print_exc()
+        with _scan_claim:
+            if not _scan_pending:
+                scan_state.update(running=False, last=time.time())
+                return
+            _scan_pending = False
+            scan_state.update(done=0, total=0)
+
+
+def _scan_once():
+    files = {}
+    failed = set()
+    disk_runtime._refresh_disks()
+    st = player_state.settings()
+    order = ([st["current"]] if st["current"] else []) + [f for f in st["folders"] if f != st["current"]]
+    scanned_roots = {folder: disk_runtime._physical_path(folder) for folder in order}
+    aliases = alias_folders(scanned_roots)
+    for folder, physical in scanned_roots.items():
+        if physical is None:
+            failed.add(folder)
+            continue
+        if folder in aliases:
+            continue
+        root = Path(physical)
+        try:
+            lyrics_files.sweep_lyrics(root)
+        except OSError:
+            failed.add(folder)
+            continue
+        for p, info in _scan_files(root, lambda exc: failed.add(folder)):
+            files[str(Path(folder) / p.relative_to(root))] = (p, info)
+    scan_state["total"] = len(files)
+    known = {r["path"]: r["mtime"] for r in player_state.q("SELECT path, mtime FROM tracks")}
+    seen = set()
+    for sp, (p, file_info) in files.items():
+        seen.add(sp)
+        mt = file_info.st_mtime
+        if known.get(sp) != mt:
+            try:
+                info = _read(p)
+                added = file_info.st_ctime
+            except OSError:
+                scan_state["done"] += 1
+                continue
+            if info:
+                with player_state._db_lock, player_state.db:
+                    if not p.is_file():
+                        continue
+                    player_state.db.execute("""INSERT INTO tracks(path,mtime,title,artist,album,albumartist,track,disc,year,genre,duration,
+                        isrc,spotify,cover,lyrics,added,fmt,tracktotal) VALUES(:path,:mtime,:title,:artist,:album,:albumartist,:track,:disc,
+                        :year,:genre,:duration,:isrc,:spotify,:cover,:lyrics,:added,:fmt,:tracktotal)
+                        ON CONFLICT(path) DO UPDATE SET mtime=:mtime,title=:title,artist=:artist,album=:album,
+                        albumartist=:albumartist,track=:track,disc=:disc,year=:year,genre=:genre,duration=:duration,
+                        isrc=:isrc,spotify=:spotify,cover=:cover,lyrics=:lyrics,fmt=:fmt,tracktotal=:tracktotal,
+                        gain=CASE WHEN tracks.mtime IS NULL THEN tracks.gain END""",
+                               info | {"path": sp, "mtime": mt, "added": added})
+        scan_state["done"] += 1
+    gone = set(known) - seen
+    if gone:
+        disk_runtime._refresh_disks()
+        unavailable = failed | {folder for folder, physical in scanned_roots.items()
+                                if disk_runtime._physical_path(folder) != physical}
+        gone = {path for path in gone if not any(music_disks.relative(path, folder) is not None
+                                                 for folder in unavailable)}
+    stale = {} if failed else {path: folder for path in known if path not in seen
+                               for folder in aliases if music_disks.relative(path, folder) is not None}
+    gone -= set(stale)
+    with player_state._db_lock, player_state.db:
+        for path, folder in stale.items():
+            twin = str(Path(aliases[folder]) / music_disks.relative(path, folder))
+            for table in ("plays", "playlist_items"):
+                player_state.db.execute(f"UPDATE {table} SET path=? WHERE path=?", (twin, path))
+            player_state.db.execute("UPDATE OR IGNORE favorites SET path=? WHERE path=?", (twin, path))
+            player_state.db.execute("DELETE FROM favorites WHERE path=?", (path,))
+            player_state.db.execute("DELETE FROM tracks WHERE path=?", (path,))
+        if gone and len(gone) < len(known) * 0.5:
+            player_state.db.executemany("DELETE FROM tracks WHERE path=?", [(g,) for g in gone])
+        libtools.refresh_duplicate_ignores(player_state.db)
     if st.get("online_artist_photos"):
         threading.Thread(target=artist_metadata.fill_artist_photos, daemon=True).start()
     threading.Thread(target=_analysis_kick, daemon=True).start()
@@ -364,7 +377,14 @@ def scan_status():
 
 @router.post("/api/scan")
 def rescan():
-    threading.Thread(target=scan, daemon=True).start()
+    global _scan_pending
+    with _scan_claim:
+        if scan_state["running"]:
+            # The worker may already have taken its snapshot of the music roots.
+            _scan_pending = True
+        else:
+            scan_state.update(running=True, done=0, total=0)
+            threading.Thread(target=_scan_worker, daemon=True).start()
     return scan_state
 
 
@@ -557,7 +577,7 @@ def add_folder(body: dict):
     player_state.save_settings({"folders": fl, "current": p})
     disk_runtime._refresh_disks()
     disk_runtime._disk_wake.set()
-    threading.Thread(target=scan, daemon=True).start()
+    rescan()
     return folders()
 
 

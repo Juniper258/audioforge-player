@@ -2,6 +2,7 @@
 
 ## 1.2.1
 
+- The desktop music folder picker saves and selects the folder immediately. Library changes during a scan trigger a follow-up scan, and open song lists refresh when indexing finishes.
 - Linux x86-64 now has a portable AppImage with Python, mpv and FFmpeg. It opens in the default browser if the desktop window is unavailable.
 - Settings sections keep the style chosen under Corners when opened, and the settings list looks cleaner. The Mini player button now sits in Appearance instead of its own More section.
 - Album pages on desktop no longer show the release date under the tracks. The phone web player still shows it.
