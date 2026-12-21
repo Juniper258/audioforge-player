@@ -286,13 +286,13 @@ def l_lyrics(tid: int, romaji: int = 0, translate: str = ""):
 
 @mobile_router.post("/api/l/dl/find")
 def l_dl_find(body: dict):
-    """{text, where?}: a link (Spotify/Tidal/YouTube…) is read as is; a name is searched (Tidal by default)."""
+    """Resolve a link or search the music catalog."""
     downloader_bridge._require_downloader()
     text = (body.get("text") or "").strip()
     if not text:
         raise HTTPException(400)
     src = downloader_bridge._af("POST", "resolve", {"url": text}) if downloader_bridge._URL.match(text) else \
-        downloader_bridge._af("POST", "search", {"q": text, "where": body.get("where") or "tidal"})
+        downloader_bridge._af("POST", "search", {"q": text, "where": "auto"})
     have = set(recommendations.dl_have({"tracks": src.get("tracks") or []})["have"])
     return src | {"have": sorted(have)}
 
@@ -303,23 +303,45 @@ def l_dl_start(body: dict):
     downloader_bridge._require_downloader()
     if not body.get("source") or not body.get("track_ids"):
         raise HTTPException(400)
-    src = body["source"]
-    s = player_state.settings()
-    svcs = s.get("dl_services") or {}
-    if svcs.get("superflac"):
-        sf_q = s.get("sf_quality") or "FLAC"
-        tracks = []
-        for t in src.get("tracks") or []:
-            if t.get("via") == "superflac":
-                tracks.append(t)
-            elif t.get("via") == "url" and not svcs.get("youtube"):
-                tracks.append({**t, "via": "superflac", "music_url": t.get("url") or t.get("link"), "sf_quality": sf_q, "resource_kind": "track"})
-            elif t.get("via") == "url":
-                tracks.append(t)
-            else:
-                tracks.append({**t, "via": "superflac", "music_url": t.get("link") or f"https://open.spotify.com/track/{t.get('id')}", "sf_quality": sf_q, "resource_kind": t.get("resource_kind") or "track"})
-        src = {**src, "tracks": tracks}
-    return downloader_bridge._af("POST", "download", {"source": src, "track_ids": body["track_ids"], "folder": None})
+    return downloader_bridge._af("POST", "download", {
+        "source": body["source"], "track_ids": body["track_ids"], "automatic": True,
+    })
+
+
+_DL_CONFIG = ("quality", "normal_quality", "youtube_format")
+
+
+@mobile_router.get("/api/l/dl/config")
+@mobile_router.put("/api/l/dl/config")
+def l_dl_config(body: dict | None = None):
+    downloader_bridge._require_downloader()
+    if body is None:
+        config = downloader_bridge._af("GET", "config")
+    else:
+        config = downloader_bridge._af("PUT", "config", {k: body[k] for k in _DL_CONFIG if k in body})
+    return {k: config[k] for k in _DL_CONFIG if k in config}
+
+
+@mobile_router.get("/api/l/dl/account")
+def l_dl_account():
+    downloader_bridge._require_downloader()
+    return {"connected": bool(downloader_bridge._af("GET", "status").get("tidal", {}).get("logged_in"))}
+
+
+@mobile_router.post("/api/l/dl/account/login")
+def l_dl_account_login():
+    downloader_bridge._require_downloader()
+    return downloader_bridge._af("GET", "tidal/pkce")
+
+
+@mobile_router.post("/api/l/dl/account")
+def l_dl_account_connect(body: dict):
+    downloader_bridge._require_downloader()
+    try:
+        result = downloader_bridge._af("POST", "tidal/pkce", {"url": body.get("url")})
+    except HTTPException as exc:
+        raise HTTPException(exc.status_code, "Could not connect the account") from None
+    return {"connected": bool(result.get("logged_in"))}
 
 
 _dl_scanned: set = set()

@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from PIL import Image
+from mutagen.id3 import ID3
 
 import player_state
 
@@ -18,7 +19,7 @@ def _cover_bytes(path: Path, f) -> bytes | None:
             return f.pictures[0].data
         if ext == ".m4a" and f.tags and "covr" in f.tags:
             return bytes(f.tags["covr"][0])
-        if ext == ".mp3" and f.tags:
+        if isinstance(getattr(f, "tags", None), ID3):
             apic = f.tags.getall("APIC")
             return apic[0].data if apic else None
         if ext in (".opus", ".ogg") and f.tags and "metadata_block_picture" in f.tags:

@@ -49,10 +49,12 @@ def get_settings():
 def put_settings(body: dict):
     if body.keys() & {"remote_sync", "dl_services", "sf_quality", "online_recommendations"}:
         downloader_bridge._require_downloader()
-    if any(key in body and not isinstance(body[key], bool) for key in ("music_videos", "online_artist_photos", "online_recommendations")):
+    if any(key in body and not isinstance(body[key], bool) for key in ("milkdrop", "music_videos", "online_artist_photos", "online_recommendations")):
         raise HTTPException(400)
     if "folders" in body and (not isinstance(body["folders"], list)
                               or any(not isinstance(folder, str) or not folder for folder in body["folders"])):
+        raise HTTPException(400)
+    if body.get("tray_color", "default") not in ("default", "white", "black"):
         raise HTTPException(400)
     if "lyrics_sources" in body:
         try:

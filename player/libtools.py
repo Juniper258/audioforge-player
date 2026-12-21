@@ -22,9 +22,10 @@ import store
 BACKUP_DIR = Path(os.environ.get("AF_TAG_BACKUP") or store.data_dir() / "tag-backups")
 DAY = 86400
 FORMAT_RANK = {"FLAC": 4, "M4A": 3, "OPUS": 2, "MP3": 1}
-TAG_KEYS = ("title", "artist", "album", "albumartist", "year", "genre", "track", "disc")
+TAG_KEYS = ("title", "artist", "album", "albumartist", "year", "genre", "track", "disc", "composer", "copyright", "isrc", "date")
 _EASY = {"title": "title", "artist": "artist", "album": "album", "albumartist": "albumartist",
-         "year": "date", "genre": "genre", "track": "tracknumber", "disc": "discnumber"}
+         "year": "date", "genre": "genre", "track": "tracknumber", "disc": "discnumber",
+         "composer": "composer", "copyright": "copyright", "isrc": "isrc", "date": "date"}
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
           "September", "October", "November", "December"]
 
@@ -476,7 +477,7 @@ def _backup(path: Path) -> Path:
 def read_tags(path) -> dict:
     """Basic tags with mutagen easy; if the file can't be read, everything empty."""
     out = {"title": "", "artist": "", "album": "", "albumartist": "", "year": "",
-           "genre": "", "track": 0, "disc": 0}
+           "genre": "", "track": 0, "disc": 0, "composer": "", "copyright": "", "isrc": "", "date": ""}
     try:
         f = mutagen.File(str(path), easy=True)
     except Exception:
@@ -489,6 +490,8 @@ def read_tags(path) -> dict:
             v = v[0] if v else ""
         return str(v).strip() if v is not None else ""
 
+    for key in ("composer", "copyright", "isrc", "date"):
+        out[key] = one(key)
     out["title"] = one("title")
     out["artist"] = one("artist")
     out["album"] = one("album")

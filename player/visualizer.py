@@ -26,6 +26,11 @@ router = APIRouter(dependency_overrides_provider=app)
 VIS_BARS = 24
 
 
+def _enabled():
+    settings = player_state.settings()
+    return settings.get("visualizer", True) or settings.get("milkdrop", False)
+
+
 CAVA_CONF = """[general]
 framerate = 30
 bars = {bars}
@@ -142,7 +147,7 @@ def _vis_read(proc):
             with _vis_lock:
                 if _vis["proc"] is not proc:
                     return
-                want = bool(_vis["clients"]) and player_state.settings().get("visualizer", True) and _vis_playing()
+                want = bool(_vis["clients"]) and _enabled() and _vis_playing()
             if not want:
                 return
         try:
@@ -211,7 +216,7 @@ def _vis_capture_win():
                 last = now
                 with _vis_lock:
                     want = (bool(_vis["clients"]) and not _vis["closing"]
-                            and player_state.settings().get("visualizer", True) and _vis_playing())
+                            and _enabled() and _vis_playing())
                 if not want:
                     return
             data = recorder.record(numframes=4096)
@@ -224,7 +229,7 @@ def _vis_loop_win():
             if _vis["closing"]:
                 return
             has_clients = bool(_vis["clients"])
-        want = has_clients and player_state.settings().get("visualizer", True) and _vis_playing()
+        want = has_clients and _enabled() and _vis_playing()
         if not want:
             time.sleep(0.3)
             continue
@@ -240,7 +245,7 @@ def _vis_loop():
         with _vis_lock:
             proc = _vis["proc"]
             has_clients = bool(_vis["clients"])
-        want = has_clients and player_state.settings().get("visualizer", True) and _vis_playing()
+        want = has_clients and _enabled() and _vis_playing()
         if want and proc is None:
             try:
                 _vis_spawn()
@@ -315,7 +320,7 @@ atexit.register(_vis_kill)
 @router.get("/api/vis")
 async def vis_stream(request: Request):
     """Visualizer frames (SSE). cava only runs while there are clients and something is playing."""
-    if not player_state.settings().get("visualizer", True):
+    if not _enabled():
         raise HTTPException(404, player_state.tr("Visualizer is off"))
     q: asyncio.Queue = asyncio.Queue(maxsize=4)
     cid = f"{id(request)}:{time.time()}"

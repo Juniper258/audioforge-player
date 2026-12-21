@@ -14,9 +14,17 @@
     if (!cmd) return { cmd: null, words: norm(input).split(/\s+/).filter(Boolean) };
     return { cmd: cmd, words: norm(m[2]).split(/\s+/).filter(Boolean) };
   }
+  var normalized = new WeakMap();
   function match(p, rec) {
-    var hay = norm(p.cmd === "title" || p.cmd === "artist" || p.cmd === "album" ? rec[p.cmd] : [rec.title, rec.artist, rec.album].join(" "));
-    return p.words.every(function (w) { return hay.indexOf(w) >= 0; });
+    if (!p.words.length) return true;
+    var field = p.cmd === "title" || p.cmd === "artist" || p.cmd === "album" ? p.cmd : "";
+    var raw = field ? rec[field] : [rec.title, rec.artist, rec.album].join(" ");
+    var cached = normalized.get(rec);
+    if (!cached || cached.raw !== raw) {
+      cached = { raw: raw, text: norm(raw) };
+      normalized.set(rec, cached);
+    }
+    return p.words.every(function (w) { return cached.text.indexOf(w) >= 0; });
   }
   var SCOPES = { songs: [null, "title", "artist", "album"], album: [null, "album", "artist"], artist: [null, "artist"], playlist: [null, "playlist"] };
   function scope(p, kind) { return SCOPES[kind].indexOf(p.cmd) >= 0; }

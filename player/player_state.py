@@ -117,10 +117,13 @@ CREATE TABLE IF NOT EXISTS playlist_items(pid INTEGER, path TEXT, pos REAL, adde
         conn.commit()
 
 
-    if conn.execute("PRAGMA user_version").fetchone()[0] == 0:
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version < 2:
         with conn:
-            conn.execute("UPDATE tracks SET mtime=NULL WHERE fmt='MP3'")
-            conn.execute("PRAGMA user_version=1")
+            if version == 0:
+                conn.execute("UPDATE tracks SET mtime=NULL WHERE fmt='MP3'")
+            conn.execute("UPDATE tracks SET mtime=NULL WHERE fmt IN ('WAV', 'WAVE', 'AIF', 'AIFF')")
+            conn.execute("PRAGMA user_version=2")
 
     libtools.init_duplicate_ignores(conn)
 

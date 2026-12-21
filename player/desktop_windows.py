@@ -4,7 +4,6 @@ import os
 import shutil
 import subprocess
 import sys
-import threading
 import time
 import urllib.request
 import webbrowser
@@ -22,7 +21,6 @@ def tr(text):
     return ES.get(text, text) if store.read_settings(store.data_dir(), DEFAULTS)["lang"] == "es" else text
 
 DEFAULT_PORT = 47661
-APP_USER_MODEL_ID = "Juniper258.AudioForge.Player"
 WEBVIEW2_KEYS = (
     r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
     r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
@@ -110,7 +108,14 @@ def stop_server(proc):
 
 
 def tray_image(root):
-    from PIL import Image
+    from PIL import Image, ImageDraw
+    color = store.read_settings(store.data_dir(), DEFAULTS).get("tray_color")
+    if color in ("white", "black"):
+        image = Image.new("RGBA", (64, 64))
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((4, 4, 60, 60), outline=color, width=10)
+        draw.ellipse((24, 24, 40, 40), fill=color)
+        return image
     return Image.open(root / "player" / "web" / "apple-touch-icon.png")
 
 
@@ -156,8 +161,7 @@ def run_browser(proc, trial):
     update_launcher.mark_started(trial)
     try:
         import pystray
-        import PIL.Image
-        image = PIL.Image.open(Path(__file__).parent / "web" / "apple-touch-icon.png")
+        image = tray_image(Path(__file__).parent.parent)
         icon = pystray.Icon("audioforge-player", image, "AudioForge Player",
                             pystray.Menu(pystray.MenuItem(tr("Open"), lambda *_: webbrowser.open(URL), default=True),
                                          pystray.MenuItem(tr("Quit"), lambda icon, *_: icon.stop())))
@@ -167,42 +171,6 @@ def run_browser(proc, trial):
         return run_headless_wait(proc)
     stop_server(proc)
     return 0
-
-
-def set_fullscreen_chrome(handle, fullscreen):
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        dwm = ctypes.WinDLL("dwmapi", use_last_error=True)
-        dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
-        dwm.DwmSetWindowAttribute.restype = ctypes.c_long
-        corner = ctypes.c_int(1 if fullscreen else 2)  # DWMWCP_DONOTROUND / DWMWCP_DEFAULT
-        dwm.DwmSetWindowAttribute(wintypes.HWND(handle), 33, ctypes.byref(corner), ctypes.sizeof(corner))
-        border = ctypes.c_uint(0xFFFFFFFE if fullscreen else 0xFFFFFFFF)  # DWMWA_COLOR_NONE / DEFAULT
-        dwm.DwmSetWindowAttribute(wintypes.HWND(handle), 34, ctypes.byref(border), ctypes.sizeof(border))
-    except Exception as error:
-        windows_startup.log(f"Could not update the fullscreen chrome: {error!r}")
-
-
-def fill_screen(native, screen):
-    import ctypes
-    from ctypes import wintypes
-    from System.Windows.Forms import FormWindowState
-
-    bounds = screen.Bounds
-    if native.WindowState != FormWindowState.Normal:
-        native.WindowState = FormWindowState.Normal
-    native.Bounds = bounds
-    try:
-        user = ctypes.WinDLL("user32", use_last_error=True)
-        user.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
-                                      ctypes.c_int, ctypes.c_int, ctypes.c_uint]
-        user.SetWindowPos.restype = wintypes.BOOL
-        user.SetWindowPos(wintypes.HWND(int(native.Handle.ToInt64())), wintypes.HWND(0),
-                          bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0020 | 0x0040)
-    except Exception as error:
-        windows_startup.log(f"Could not fill the screen: {error!r}")
 
 
 def run_window(root, trial, args=()):
@@ -216,8 +184,7 @@ def run_window(root, trial, args=()):
     except ImportError as error:
         windows_startup.log(f"Window libraries unavailable: {error!r}")
         return run_browser(proc, trial)
-    state = {"quit": False, "window": None, "restart": False, "browser_fallback": False, "normal_bounds": None,
-             "fullscreen": False, "fullscreen_bounds": None, "fullscreen_topmost": False}
+    state = {"quit": False, "window": None, "restart": False}
 
     def show(*_):
         window = state["window"]
@@ -266,95 +233,12 @@ def run_window(root, trial, args=()):
                 return False
             if action == "minimize":
                 window.minimize()
-                return True
-            if action not in ("enter", "leave"):
-                return False
-            from System import Action
-            from System.Drawing import Rectangle, Size
-            from System.Windows.Forms import Screen
-
-            def apply():
-                native = window.native
-                saved = state.get("mini_bounds")
-                if action == "enter" and saved is None and not state["fullscreen"]:
-                    state["mini_bounds"] = (native.Bounds, native.MinimumSize)
-                    work = Screen.FromHandle(native.Handle).WorkingArea
-                    scale = native.DeviceDpi / 96
-                    width, height = round(380 * scale), round(132 * scale)
-                    x = max(work.Left, min(native.Left, work.Right - width))
-                    y = max(work.Top, min(native.Top, work.Bottom - height))
-                    native.MinimumSize = Size(width, height)
-                    native.Bounds = Rectangle(x, y, width, height)
-                elif action == "leave" and saved is not None:
-                    bounds, minimum = saved
-                    native.MinimumSize = minimum
-                    native.Bounds = bounds
-                    state.pop("mini_bounds")
-
-            window.native.Invoke(Action(apply))
-            return bool(state.get("mini_bounds")) if action == "enter" else True
-
-        def window_action(self, action, width=None, height=None):
-            window = state["window"]
-            if (window.get_current_url() or "").split("#", 1)[0] != URL:
-                return
-            if action == "minimize":
-                window.minimize()
-            elif action in ("maximize", "fullscreen"):
-                from System import Action
-                from System.Windows.Forms import Screen
-
-                def leave_fullscreen(native):
-                    if not state["fullscreen"]:
-                        return False
-                    set_fullscreen_chrome(int(native.Handle.ToInt64()), False)
-                    native.TopMost = state["fullscreen_topmost"]
-                    if state["fullscreen_bounds"] is not None:
-                        native.Bounds = state["fullscreen_bounds"]
-                    state["fullscreen"] = False
-                    state["fullscreen_bounds"] = None
-                    return True
-
-                def apply():
-                    native = window.native
-                    handle = int(native.Handle.ToInt64())
-                    was_full = leave_fullscreen(native)
-                    if action == "fullscreen":
-                        if width is True and not was_full:
-                            state["fullscreen_bounds"] = native.Bounds
-                            state["fullscreen_topmost"] = bool(native.TopMost)
-                            native.TopMost = True
-                            fill_screen(native, Screen.FromHandle(native.Handle))
-                            set_fullscreen_chrome(handle, True)
-                            state["fullscreen"] = True
-                        return
-                    if was_full:
-                        return
-                    bounds = state["normal_bounds"]
-                    if bounds is None:
-                        state["normal_bounds"] = native.Bounds
-                        native.Bounds = Screen.FromHandle(native.Handle).WorkingArea
-                    else:
-                        native.Bounds = bounds
-                        state["normal_bounds"] = None
-
-                window.native.Invoke(Action(apply))
-            elif action == "close":
-                if store.read_settings(store.data_dir(), DEFAULTS)["close_to_tray"]:
-                    window.hide()
-                else:
-                    quit_app()
-            elif action == "resize" and type(width) is int and type(height) is int:
-                if state["normal_bounds"] is None:
-                    window.resize(max(560, min(width, 12000)), max(420, min(height, 12000)))
-
-        def pick_folder(self, previous=""):
-            window = state["window"]
-            if (window.get_current_url() or "").split("#", 1)[0] != URL:
-                return None
-            directory = previous if isinstance(previous, str) and os.path.isdir(previous) else str(Path.home())
-            paths = window.create_file_dialog(webview.FileDialog.FOLDER, directory=directory, allow_multiple=False)
-            return paths[0] if paths else None
+            elif action in ("enter", "tall"):
+                state.setdefault("size", (window.width, window.height))
+                window.resize(*( (244, 344) if action == "tall" else (380, 132) ))
+            elif action == "leave" and "size" in state:
+                window.resize(*state.pop("size"))
+            return True
 
         def pick_m3u(self):
             from m3u import read_file
@@ -375,7 +259,7 @@ def run_window(root, trial, args=()):
         webview.settings["ALLOW_DOWNLOADS"] = True
     icon.run_detached()
     options = {"minimized": True} if store.read_settings(store.data_dir(), DEFAULTS)["start_minimized"] else {}
-    window = webview.create_window("AudioForge Player", URL, width=1400, height=880, js_api=Bridge(), frameless=True, easy_drag=False, **options)
+    window = webview.create_window("AudioForge Player", URL, width=1400, height=880, js_api=Bridge(), **options)
     state["window"] = window
 
     def closing():
@@ -385,37 +269,17 @@ def run_window(root, trial, args=()):
         return False
 
     window.events.closing += closing
-    def fallback_if_unloaded():
-        if state["quit"] or window.events.loaded.is_set():
-            return
-        windows_startup.log("WebView2 did not load the player, using the browser")
-        state["browser_fallback"] = True
-        quit_app()
-
-    timeout = threading.Timer(30, fallback_if_unloaded)
-    timeout.daemon = True
-
-    def on_loaded():
-        timeout.cancel()
-        register_window(window)
-        update_launcher.mark_started(trial)
-        setup_drop()
-
-    window.events.loaded += on_loaded
+    window.events.shown += lambda: update_launcher.mark_started(trial)
+    if hasattr(window.events, "loaded"):
+        window.events.loaded += setup_drop
     try:
-        icon_path = root.parent / "app-icon.ico"
-        timeout.start()
-        webview.start(gui="edgechromium", icon=str(icon_path) if icon_path.is_file() else None,
-                      storage_path=str(store.cache_dir() / "webview-windows"), private_mode=False)
+        webview.start(gui="edgechromium", storage_path=str(store.cache_dir() / "webview"), private_mode=False)
     except Exception as error:
         import traceback
         windows_startup.log(f"The window failed, using the browser: {error!r}\n{traceback.format_exc()}")
-        state["browser_fallback"] = True
-    finally:
-        timeout.cancel()
         icon.stop()
-    if state["browser_fallback"]:
         return run_browser(proc, trial)
+    icon.stop()
     stop_server(proc)
     if state["restart"]:
         subprocess.Popen([sys.executable, str(root / "player-app"), *args], cwd=root,
@@ -448,18 +312,8 @@ def prepare_path(root):
         os.environ["PATH"] = str(tools) + os.pathsep + os.environ.get("PATH", "")
 
 
-def set_app_user_model_id():
-    try:
-        import ctypes
-
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
-    except Exception as error:
-        windows_startup.log(f"Could not set the AppUserModelID: {error!r}")
-
-
 def main(root, args, trial):
     prepare_path(root)
-    set_app_user_model_id()
     windows_startup.log(f"Starting AudioForge Player from {root} with {sys.executable} (args: {args})")
     if "--selfcheck" in args:
         return selfcheck(root)
@@ -469,71 +323,10 @@ def main(root, args, trial):
     return run_window(root, trial, args)
 
 
-def window_property():
-    return f"AudioForgePlayer-{PORT}"
-
-
-def register_window(window):
-    import ctypes
-    from ctypes import wintypes
-
-    user = ctypes.WinDLL("user32", use_last_error=True)
-    user.SetPropW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.HANDLE]
-    handle = int(window.native.Handle.ToInt64())
-    if not user.SetPropW(handle, window_property(), 1):
-        windows_startup.log(f"Could not register the player window: {ctypes.get_last_error()}")
-
-
-def reopen_window():
-    import ctypes
-    from ctypes import wintypes
-
-    user = ctypes.WinDLL("user32")
-    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    user.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
-    user.GetPropW.argtypes = [wintypes.HWND, wintypes.LPCWSTR]
-    user.GetPropW.restype = wintypes.HANDLE
-    user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-    user.SetForegroundWindow.argtypes = [wintypes.HWND]
-    marker = window_property()
-
-    @callback_type
-    def visit(handle, _):
-        if not user.GetPropW(handle, marker):
-            return True
-        user.ShowWindow(handle, 9)  # SW_RESTORE
-        user.SetForegroundWindow(handle)
-        return False
-
-    user.EnumWindows(visit, 0)
-
-
 def launch(root, args):
     trial = os.environ.pop(update_launcher.TRIAL, "")
     if not trial:
         handed_off = update_launcher.handoff(root, args, PORT)
         if handed_off is not None:
             return handed_off
-    if "--selfcheck" in args or "--headless" in args:
-        return main(root, args, trial)
-
-    # Multiple WebView2 processes must not open the same player profile.
-    import ctypes
-    from ctypes import wintypes
-
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    create_mutex = kernel.CreateMutexW
-    create_mutex.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
-    create_mutex.restype = wintypes.HANDLE
-    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-    mutex = create_mutex(None, False, f"Local\\AudioForgePlayer-{PORT}")
-    error = ctypes.get_last_error()
-    if not mutex:
-        raise ctypes.WinError(error)
-    try:
-        if error == 183:  # ERROR_ALREADY_EXISTS
-            reopen_window()
-            return 0
-        return main(root, args, trial)
-    finally:
-        kernel.CloseHandle(mutex)
+    return main(root, args, trial)

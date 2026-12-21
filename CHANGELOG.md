@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0
+
+- Settings now has collapsible sections. Lyrics show the playback options directly and keep shuffle and repeat in sync with the playback bar.
+- Album pages show the release date below the tracks on desktop and web when available. The rounded track header aligns the clock with track lengths.
+
+- Full-screen lyrics move playback controls beneath the artwork. Narrow windows stack the cover and controls above the lyrics.
+- Manage playlists from the heart, hide recommendations, open description links and preview catalog links from search. Release dates show a countdown when available.
+- Use Shift+Q to queue selected tracks or Shift+N to play them next. Copy individual fields, edit tags in batches and save EQ presets.
+- Stop at the end of an album, inspect the media cache and clear generated files.
+- Choose separate light and dark palettes, system or Omarchy colors, tray icon colors and horizontal or vertical mini player layouts. Import static backgrounds from compatible WMZ skins.
+- The web player remembers preferences on the server and adds album stop, playlist toggles, metadata copying and a sleep timer in the current track menu.
+- Hold or right-click the volume button to pick an output. A short click still mutes playback.
+- The More menu groups the sleep timer, playback speed, mini player and audio outputs.
+- Appearance now offers a MilkDrop background for full-screen lyrics. It starts off and stops on pause or when the view closes.
+
 ## 1.1.8
 
 - In lyrics view, use × to remove an upcoming song from the queue without changing the playlist. Spotify and Tidal labels now line up with their icons in the copy link menu.
@@ -9,6 +24,12 @@
 - Shuffle now varies the order within albums, spreads artists across the queue, and moves recently played tracks back. Duplicate entries only play once per shuffle cycle. The phone player remembers tracks played on that device.
 - Align the favorite heart on album cards. Keep the queue and lyrics queue safe from accidental file deletion by removing their trash shortcuts. On Windows, use WebView2 explicitly and reduce high-DPI rendering work in fullscreen lyrics and the spectrum visualizer.
 
+## 1.1.6
+
+- Read embedded album tags, disc and track numbers, and artwork from WAV and AIFF files. Existing entries are refreshed on the next scan.
+- Speed up library scans and loading. A failed scan now releases its lock without starting background work.
+- Keep scrolling, sorting and consecutive searches responsive in large libraries. Stop drawing the visualizer while paused or in the mini player.
+
 ## 1.1.5
 
 - On Linux, minimize, maximize, restore, and close the player using the same integrated top-right controls as Windows. Drag the top edge to move the window.
@@ -17,6 +38,14 @@
 - Make phone connection QR codes scale cleanly with a standard quiet zone.
 - Add a native Windows mini player with a playback-bar shortcut and restore its previous window size when leaving mini mode.
 - Add a Windows audio spectrum visualizer and idle memory mode. Fix Windows clipboard and analysis-worker compatibility.
+
+## 1.1.4
+
+- On Linux, minimize, maximize, restore, or close the desktop player from the integrated controls. Drag the top edge to move the window.
+
+- Search for music by song, artist or link from one Downloads menu on the desktop and paired web player.
+- The optional downloader tries the connected lossless account, then standard-quality catalog audio, then matches the recording on YouTube. Audio from YouTube keeps its original codec by default.
+- Install or remove the downloader by adding or removing one folder from the Linux or Windows installation. The optional folder works with the same player build.
 
 ## 1.1.3
 

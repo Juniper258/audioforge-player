@@ -13,6 +13,9 @@ import traceback
 from pathlib import Path
 
 import mutagen
+from mutagen.easyid3 import EasyID3
+from mutagen.id3 import ID3
+from mutagen.mp4 import MP4
 from mutagen.mp3 import BitrateMode
 from PIL import Image
 from fastapi import APIRouter, HTTPException
@@ -76,21 +79,43 @@ def _probe_duration(path: Path) -> float:
         return 0.0
 
 
+_ID3_FIELDS = ("title", "artist", "album", "albumartist", "tracknumber", "discnumber",
+               "date", "genre", "isrc")
+
+
+def _read_tags(path, audio):
+    tags = getattr(audio, "tags", None)
+    if isinstance(tags, ID3):
+        result = {}
+        for name in _ID3_FIELDS:
+            try:
+                result[name] = EasyID3.Get[name](tags, name)
+            except KeyError:
+                continue
+        return result
+    if isinstance(audio, MP4):
+        # Only MP4 needs a second parser to translate its native tag names.
+        try:
+            return getattr(mutagen.File(path, easy=True), "tags", None)
+        except (OSError, mutagen.MutagenError):
+            return None
+    return tags
+
+
 def _read(path: Path) -> dict | None:
     path = Path(path)
     ext = path.suffix.lower()
     try:
         f = mutagen.File(path)
-        e = mutagen.File(path, easy=True)
     except Exception:
-        f = e = None
+        f = None
     info = getattr(f, "info", None)
     duration = getattr(info, "length", 0)
     if not duration or (ext == ".mp3" and getattr(info, "bitrate_mode", None) == BitrateMode.UNKNOWN):
         duration = _probe_duration(path) or duration
     if f is None and not duration:
         return None
-    t = e.tags if e else None
+    t = _read_tags(path, f)
     artists = t.get("artist", []) if t else []
     stem = path.stem
     title = _first(t, "title") or (stem.split(" - ", 1)[1] if " - " in stem else stem)
@@ -99,7 +124,7 @@ def _read(path: Path) -> dict | None:
     try:
         if ext == ".flac":
             comment = (f.get("comment") or [""])[0]
-        elif ext == ".mp3" and f.tags:
+        elif isinstance(getattr(f, "tags", None), ID3):
             comment = " ".join(str(c) for c in f.tags.getall("COMM"))
         elif ext == ".m4a" and f.tags:
             comment = (f.tags.get("\xa9cmt") or [""])[0]
@@ -115,7 +140,7 @@ def _read(path: Path) -> dict | None:
                 lyr = bool(f.get("lyrics"))
             elif ext == ".m4a":
                 lyr = bool(f.tags and f.tags.get("\xa9lyr"))
-            elif ext == ".mp3" and f.tags:
+            elif isinstance(getattr(f, "tags", None), ID3):
                 lyr = bool(f.tags.getall("USLT"))
         except Exception:
             pass
@@ -140,6 +165,48 @@ def _probe_music_file(path):
 _scan_claim = threading.Lock()
 
 
+def alias_folders(roots):
+    """{alias: primary} for folders that point at the same physical directory as an earlier one
+    (e.g. /mnt/x and /run/media/u/x)."""
+    first, aliases = {}, {}
+    for folder, physical in roots.items():
+        if physical is None:
+            continue
+        key = os.path.normcase(os.path.realpath(str(physical)))
+        if key in first:
+            aliases[folder] = first[key]
+        else:
+            first[key] = folder
+    return aliases
+
+
+def _scan_files(root, onerror):
+    windows = platform_compat.is_windows()
+    for directory, subdirs, names in os.walk(root, onerror=onerror):
+        folder = Path(directory)
+        if folder != root and not libtools.inside(folder, [root]):
+            subdirs.clear()
+            continue
+        subdirs[:] = [name for name in subdirs if not name.startswith(".")]
+        for name in names:
+            path = folder / name
+            if name.startswith(".") or path.suffix.lower() not in player_state.AUDIO:
+                continue
+            if "\r" in str(path) or "\n" in str(path):
+                continue
+            try:
+                info = path.lstat()
+                if windows or stat.S_ISLNK(info.st_mode):
+                    if not libtools.inside(path, [root]):
+                        continue
+                    info = path.stat()
+            except OSError as error:
+                onerror(error)
+                continue
+            if stat.S_ISREG(info.st_mode):
+                yield path, info
+
+
 def scan():
     if not _scan_claim.acquire(blocking=False):
         return
@@ -151,9 +218,12 @@ def scan():
         st = player_state.settings()
         order = ([st["current"]] if st["current"] else []) + [f for f in st["folders"] if f != st["current"]]
         scanned_roots = {folder: disk_runtime._physical_path(folder) for folder in order}
+        aliases = alias_folders(scanned_roots)
         for folder, physical in scanned_roots.items():
             if physical is None:
                 failed.add(folder)
+                continue
+            if folder in aliases:
                 continue
             root = Path(physical)
             try:
@@ -161,26 +231,18 @@ def scan():
             except OSError:
                 failed.add(folder)
                 continue
-            for directory, subdirs, names in os.walk(root, onerror=lambda exc: failed.add(folder)):
-                subdirs[:] = [name for name in subdirs if not name.startswith(".")]
-                for name in names:
-                    p = Path(directory) / name
-                    if (p.suffix.lower() in player_state.AUDIO and not name.startswith(".")
-                            and not any(c in p.as_posix() for c in "\r\n") and libtools.inside(p, [root])):
-                        files[str(Path(folder) / p.relative_to(root))] = p
+            for p, info in _scan_files(root, lambda exc: failed.add(folder)):
+                files[str(Path(folder) / p.relative_to(root))] = (p, info)
         scan_state["total"] = len(files)
         known = {r["path"]: r["mtime"] for r in player_state.q("SELECT path, mtime FROM tracks")}
         seen = set()
-        for sp, p in files.items():
+        for sp, (p, file_info) in files.items():
             seen.add(sp)
-            try:
-                mt = p.stat().st_mtime
-            except OSError:
-                continue
+            mt = file_info.st_mtime
             if known.get(sp) != mt:
                 try:
                     info = _read(p)
-                    added = os.path.getctime(p)
+                    added = file_info.st_ctime
                 except OSError:
                     scan_state["done"] += 1
                     continue
@@ -204,18 +266,30 @@ def scan():
                                     if disk_runtime._physical_path(folder) != physical}
             gone = {path for path in gone if not any(music_disks.relative(path, folder) is not None
                                                      for folder in unavailable)}
+        stale = {} if failed else {path: folder for path in known if path not in seen
+                                   for folder in aliases if music_disks.relative(path, folder) is not None}
+        gone -= set(stale)
         with player_state._db_lock, player_state.db:
+            for path, folder in stale.items():
+                twin = str(Path(aliases[folder]) / music_disks.relative(path, folder))
+                for table in ("plays", "playlist_items"):
+                    player_state.db.execute(f"UPDATE {table} SET path=? WHERE path=?", (twin, path))
+                player_state.db.execute("UPDATE OR IGNORE favorites SET path=? WHERE path=?", (twin, path))
+                player_state.db.execute("DELETE FROM favorites WHERE path=?", (path,))
+                player_state.db.execute("DELETE FROM tracks WHERE path=?", (path,))
             if gone and len(gone) < len(known) * 0.5:
                 player_state.db.executemany("DELETE FROM tracks WHERE path=?", [(g,) for g in gone])
             libtools.refresh_duplicate_ignores(player_state.db)
     except Exception:
         traceback.print_exc()
+        return
     finally:
         scan_state.update(running=False, last=time.time())
         _scan_claim.release()
-        if player_state.settings().get("online_artist_photos"):
-            threading.Thread(target=artist_metadata.fill_artist_photos, daemon=True).start()
-        threading.Thread(target=_analysis_kick, daemon=True).start()
+
+    if st.get("online_artist_photos"):
+        threading.Thread(target=artist_metadata.fill_artist_photos, daemon=True).start()
+    threading.Thread(target=_analysis_kick, daemon=True).start()
 
 
 def track_by_path(path):
@@ -260,20 +334,19 @@ def group_albums(rows):
 def tracks(folder: str = ""):
     where, args = _in_folder(folder or player_state.settings()["current"] or "/")
     bl = blocked_artists.blocked_names()
-    rows = [r for r in player_state.q(f"SELECT {player_state.COLS}, spotify FROM tracks {where} ORDER BY lower(artist), lower(album), disc, track, lower(title)", args)
-            if not blocked_artists.is_blocked(r, bl)]
+    sql = f"""SELECT {player_state.COLS}, spotify,
+              EXISTS(SELECT 1 FROM favorites WHERE favorites.path=tracks.path) AS fav
+              FROM tracks {where} ORDER BY lower(artist), lower(album), disc, track, lower(title)"""
+    rows = [r for r in player_state.q(sql, args) if not blocked_artists.is_blocked(r, bl)]
     try:
         order = json.loads((player_state.DATA / "spotify_order.json").read_text())["order"]
     except (OSError, ValueError, KeyError):
         order = {}
     for r in rows:
         r["pos"] = order.get(r.pop("spotify") or "")
+        r["fav"] = bool(r["fav"])
     rows.sort(key=lambda r: (0, r["pos"], 0) if r["pos"] is not None else (1, 0, r.get("added") or 0))
     group_albums(rows)
-    favs = {r["path"] for r in player_state.q("SELECT path FROM favorites")}
-    paths = {r["id"]: r["path"] for r in player_state.q("SELECT id, path FROM tracks")}
-    for r in rows:
-        r["fav"] = paths.get(r["id"]) in favs
     return rows
 
 

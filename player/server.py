@@ -13,6 +13,7 @@ import phone_audio
 import phone_stream
 import changelog
 import playback
+import player_options
 import waveform_api
 import player_health
 import player_recap
@@ -46,6 +47,7 @@ for router in (
     lyrics_api.router,
     maintenance.router,
     playback.router,
+    player_options.router,
     changelog.router,
     waveform_api.router,
     player_health.router,
@@ -73,6 +75,7 @@ for router in (
     changelog.mobile_router,
     profile_api.mobile_router,
     remote.mobile_router,
+    player_options.mobile_router,
     remote_pages.mobile_router,
     updates.mobile_router,
     video_api.mobile_router,

@@ -140,65 +140,9 @@ def open_url(url):
 
 def copy_to_clipboard(text):
     if is_windows():
-        return _windows_clipboard(str(text))
+        return False
     subprocess.run(["qdbus6", "org.kde.klipper", "/klipper", "setClipboardContents", str(text)], timeout=5)
     return True
-
-
-def _windows_clipboard(text):
-    import ctypes
-    from ctypes import wintypes
-
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
-    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
-    kernel32.GlobalLock.restype = wintypes.LPVOID
-    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
-    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
-    kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
-    user32.OpenClipboard.argtypes = [wintypes.HWND]
-    user32.SetClipboardData.restype = wintypes.HANDLE
-    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
-    create = user32.CreateWindowExW
-    create.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
-                       ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-                       wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID]
-    create.restype = wintypes.HWND
-    user32.DestroyWindow.argtypes = [wintypes.HWND]
-    owner = create(0, "STATIC", None, 0, 0, 0, 0, 0, None, None, None, None)
-    if not owner:
-        return False
-    if not user32.OpenClipboard(owner):
-        user32.DestroyWindow(owner)
-        return False
-    handle = None
-    try:
-        if not user32.EmptyClipboard():
-            return False
-        buf = ctypes.create_unicode_buffer(text)
-        size = ctypes.sizeof(buf)
-        handle = kernel32.GlobalAlloc(0x0002, size)
-        if not handle:
-            return False
-        pointer = kernel32.GlobalLock(handle)
-        if not pointer:
-            kernel32.GlobalFree(handle)
-            handle = None
-            return False
-        ctypes.memmove(pointer, buf, size)
-        kernel32.GlobalUnlock(handle)
-        if not user32.SetClipboardData(13, handle):
-            kernel32.GlobalFree(handle)
-            handle = None
-            return False
-        handle = None
-        return True
-    finally:
-        user32.CloseClipboard()
-        user32.DestroyWindow(owner)
-        if handle:
-            kernel32.GlobalFree(handle)
 
 
 FOLDER_SCRIPT = (
@@ -286,4 +230,4 @@ def qr_svg(url):
 
 
 def tunnel_supported():
-    return is_windows() or sys.platform == "linux"
+    return not is_windows()

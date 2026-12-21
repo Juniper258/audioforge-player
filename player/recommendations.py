@@ -173,7 +173,7 @@ def refresh_recs():
 def rec_album(dzid: int):
     al = artist_metadata._dz(f"album/{dzid}")
     return {"id": al["id"], "title": al["title"], "artist": al["artist"]["name"], "cover": al.get("cover_xl"),
-            "year": (al.get("release_date") or "")[:4], "label": al.get("label"), "genres": [g["name"] for g in (al.get("genres") or {}).get("data", [])],
+            "date": al.get("release_date"), "year": (al.get("release_date") or "")[:4], "label": al.get("label"), "genres": [g["name"] for g in (al.get("genres") or {}).get("data", [])],
             "tracks": [{"id": t["id"], "title": t["title"], "duration": t["duration"], "artist": t["artist"]["name"]} for t in al["tracks"]["data"]]}
 
 
@@ -262,7 +262,7 @@ def artist_discover(name: str):
                 n += 1
         out = {"found": True, "fans": dza.get("nb_fan"), "top": [tr(t, artist=name) for t in top], "missing": missing,
                "releases": [{"id": a["id"], "title": a["title"], "cover": a.get("cover_medium"),
-                             "year": (a.get("release_date") or "")[:4], "type": a.get("record_type"),
+                             "date": a.get("release_date"), "year": (a.get("release_date") or "")[:4], "type": a.get("record_type"),
                              "have": artist_metadata._tnorm(a["title"]) in my_albums} for a in rel],
                "related": related, "recs": recs}
     except Exception as e:

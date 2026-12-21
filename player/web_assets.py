@@ -2,9 +2,10 @@ import json
 import subprocess
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import FileResponse, Response
 
+import player_options
 import platform_compat
 import player_state
 from applications import app, remote_app
@@ -68,7 +69,12 @@ def _m3u_js():
     return _folder_settings_asset("m3u.js", "text/javascript")
 
 
+def _download_quality_js():
+    return _folder_settings_asset("download-quality.js", "text/javascript")
+
+
 for asset_router in (router, mobile_router):
+    asset_router.get("/download-quality.js")(_download_quality_js)
     asset_router.get("/player-controls.js")(_player_controls_js)
     asset_router.get("/m3u.js")(_m3u_js)
     asset_router.get("/escape.js")(_escape_js)
@@ -89,6 +95,11 @@ router.get("/folder-settings.js")(_folder_settings_js)
 
 
 router.get("/folder-settings.css")(_folder_settings_css)
+
+
+@router.get("/butterchurn.min.js")
+def butterchurn():
+    return FileResponse(player_state.HERE / "web/butterchurn.min.js", media_type="text/javascript")
 
 
 router.get("/lyrics-cover.js")(_lyrics_cover_js)
@@ -146,17 +157,9 @@ def systheme():
         font = cp.get("General", "font").split(",")[0].strip() or None
     except configparser.Error:
         font = None
-    return {"accent": rgb("General", "AccentColor") or rgb("Colors:Selection", "BackgroundNormal"),
+    return {"omarchy": player_options.omarchy_colors(), "accent": rgb("General", "AccentColor") or rgb("Colors:Selection", "BackgroundNormal"),
             "dark": dark, "window": win, "view": rgb("Colors:View", "BackgroundNormal"),
             "text": rgb("Colors:Window", "ForegroundNormal"), "font": font}
-
-
-@router.get("/fonts/windows/{name}.ttf")
-def windows_font(name: str):
-    if not platform_compat.is_windows() or name not in {"Inter", "NotoSans", "AdwaitaSans"}:
-        raise HTTPException(status_code=404)
-    path = player_state.HERE / "web" / "fonts" / "windows" / f"{name}.ttf"
-    return FileResponse(path, media_type="font/ttf", headers={"Cache-Control": "no-cache"})
 
 
 _fonts: list | None = None
@@ -202,3 +205,13 @@ mobile_router.get("/music-video.js")(_music_video_js)
 
 
 mobile_router.get("/music-video.css")(_music_video_css)
+
+
+@router.get("/library-options.js")
+def library_options_js():
+    return _folder_settings_asset("library-options.js", "text/javascript")
+
+
+@router.get("/library-options.css")
+def library_options_css():
+    return _folder_settings_asset("library-options.css", "text/css")

@@ -58,7 +58,7 @@ def remote_remove(rows, playlist=None):
 
 def _find_downloader(local: Path, fallback: str | None) -> Path | None:
     candidates = [local]
-    if platform_compat.is_windows():
+    if local.parent.name == "app":
         candidates.append(local.parent.parent / "downloader")
     if fallback:
         candidates.append(Path(fallback).expanduser())
@@ -82,6 +82,7 @@ _addon = None
 
 if _downloader_dir is not None:
     _sys.path.insert(0, str(_downloader_dir))
+    _sys.path.append(str(_downloader_dir / "vendor"))
     from importlib.util import find_spec
 
     if find_spec("audioforge.player_integrations") is not None:
@@ -148,10 +149,10 @@ AF = os.environ.get("AF_URL", "http://127.0.0.1:47660")
 DL_BUSY = ("en cola", "leyendo", "buscando", "descargando", "etiquetando")
 
 
-DL_OK = ("listo", "listo (YouTube)", "listo (web)", "ya estaba", "repetida")
+DL_OK = ("listo", "listo (YouTube)", "listo (web)", "listo (SuperFLAC)", "ya estaba", "repetida")
 
 
-DL_FAILED = ("error", "no está en Tidal")
+DL_FAILED = ("error", "no está en Tidal", "not_found", "fallback_disabled", "source_unavailable")
 
 
 _downloader_lock = threading.Lock()
@@ -161,18 +162,22 @@ _downloader_stopping = False
 
 
 def _downloader_log():
-    return windows_startup.log_dir() / "downloader.log"
+    directory = windows_startup.log_dir() if platform_compat.is_windows() else player_state.DATA / "logs"
+    return directory / "downloader.log"
 
 
-def _start_windows_downloader():
+def _start_downloader():
     endpoint = urlsplit(AF)
     if endpoint.scheme != "http" or endpoint.hostname not in ("127.0.0.1", "localhost") or endpoint.path not in ("", "/"):
         raise ValueError(f"Cannot start a local downloader for {AF}")
     log = _downloader_log()
     log.parent.mkdir(parents=True, exist_ok=True)
-    runtime = Path(_sys.executable).with_name("python.exe")
-    python = str(runtime if runtime.is_file() else _sys.executable)
-    command = [python, "-u", str(Path(__file__).with_name("windows_downloader.py")), str(os.getpid()),
+    python = Path(_sys.executable)
+    if platform_compat.is_windows() and python.with_name("python.exe").is_file():
+        python = python.with_name("python.exe")
+    if not platform_compat.is_windows() and (_downloader_dir / "venv/bin/python").is_file():
+        python = _downloader_dir / "venv/bin/python"
+    command = [str(python), "-u", str(Path(__file__).with_name("downloader_process.py")), str(os.getpid()),
                str(_downloader_dir), str(endpoint.port or 80)]
     env = os.environ | {"PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1",
                         "AF_PLAYER_LIBRARY_DB": str(player_state.DATA / "library.db")}
@@ -183,12 +188,14 @@ def _start_windows_downloader():
 
 def _downloader_ready():
     try:
-        return httpx.get(AF + "/api/status", timeout=1).is_success
+        response = httpx.get(AF + "/api/health", timeout=2)
+        return response.is_success or (response.status_code == 404 and
+                                       httpx.get(AF + "/api/status", timeout=2).is_success)
     except httpx.HTTPError:
         return False
 
 
-def _af_up_windows():
+def _ensure_downloader():
     global _downloader_process, _downloader_error
     if _downloader_ready():
         return True
@@ -202,7 +209,7 @@ def _af_up_windows():
         _downloader_error = ""
         if _downloader_process is None or _downloader_process.poll() is not None:
             try:
-                _downloader_process = _start_windows_downloader()
+                _downloader_process = _start_downloader()
             except (OSError, ValueError) as exc:
                 _downloader_error = str(exc)
                 return False
@@ -216,8 +223,6 @@ def _af_up_windows():
 
 def stop_downloader():
     global _downloader_process, _downloader_stopping
-    if not platform_compat.is_windows():
-        return
     _downloader_stopping = True
     with _downloader_lock:
         process, _downloader_process = _downloader_process, None
@@ -233,36 +238,16 @@ atexit.register(stop_downloader)
 
 
 def _startup_error(linux_message):
-    if not platform_compat.is_windows():
-        return player_state.tr(linux_message)
     log = _downloader_log()
     lines = windows_startup.tail(log).splitlines()
     detail = _downloader_error or next((line.strip() for line in reversed(lines) if line.strip()), "")
     if not detail:
-        detail = player_state.tr("No startup output was recorded.")
+        return player_state.tr(linux_message)
     return player_state.tr("AudioForge Downloader failed to start. Log: {path}. {detail}", path=log, detail=detail).rstrip()
 
 
 def _af_up():
-    if not DOWNLOADER_AVAILABLE:
-        return False
-    if platform_compat.is_windows():
-        return _af_up_windows()
-    try:
-        httpx.get(AF + "/api/status", timeout=3)
-        return True
-    except httpx.HTTPError:
-        if os.environ.get("AF_DOWNLOADER_AUTOSTART") == "0":
-            return False
-        subprocess.run(["systemctl", "--user", "start", "audioforge-server"], check=False)
-        for _ in range(30):
-            time.sleep(1)
-            try:
-                httpx.get(AF + "/api/status", timeout=3)
-                return True
-            except Exception:
-                pass
-    return False
+    return DOWNLOADER_AVAILABLE and _ensure_downloader()
 
 
 _AF_OK = re.compile(r"^(status|config|tidal/(pkce|logout)|spotify/(login|logout)|resolve|search|download|jobs(/\d+/(cancel|full))?|open|open-url|remote/status|watched(/check)?|newreleases)$")

@@ -21,7 +21,13 @@ if sys.platform == "win32":
         return desktop_windows.launch(Path(HERE), sys.argv[1:])
 
     sys.exit(windows_startup.run(launch_windows))
-if os.environ.get("AF_GPU") == "1":
+nvidia_wayland = (
+    sys.platform.startswith("linux")
+    and os.environ.get("WAYLAND_DISPLAY")
+    and os.path.exists("/proc/driver/nvidia/version")
+)
+# Shared-memory buffers keep WebKit accelerated on NVIDIA without the XWayland GBM failure.
+if nvidia_wayland or os.environ.get("AF_GPU") == "1":
     os.environ.setdefault("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
 else:
     os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
@@ -199,7 +205,7 @@ def main():
     ucm = WebKit2.UserContentManager()
     ucm.register_script_message_handler("picker")
     web = WebKit2.WebView(web_context=web_context, user_content_manager=ucm)
-    ws = web.get_settings(); ws.set_enable_page_cache(False); ws.set_enable_webgl(False)
+    ws = web.get_settings(); ws.set_enable_page_cache(False); ws.set_enable_webgl(True)
 
     def pick(_ucm, msg):
         dlg = Gtk.FileChooserNative.new(tr("Choose the folder to play"), win, Gtk.FileChooserAction.SELECT_FOLDER, tr("Choose"), tr("Cancel"))
@@ -399,6 +405,14 @@ def main():
     menu.show_all()
     tray = AppIndicator.Indicator.new("audioforge-player", "audioforge-player", AppIndicator.IndicatorCategory.APPLICATION_STATUS)
     tray.set_title("AudioForge Player"); tray.set_menu(menu); tray.set_secondary_activate_target(menu.get_children()[0])
+    color = store.read_settings(store.data_dir(), DEFAULTS).get("tray_color")
+    if color in ("black", "white"):
+        icon = store.cache_dir() / f"tray-{color}.svg"
+        icon.parent.mkdir(parents=True, exist_ok=True)
+        icon.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">'
+                        f'<circle cx="16" cy="16" r="12" fill="none" stroke="{color}" stroke-width="5"/>'
+                        f'<circle cx="16" cy="16" r="4" fill="{color}"/></svg>')
+        tray.set_icon_full(str(icon), "AudioForge")
     tray.set_status(AppIndicator.IndicatorStatus.ACTIVE)
     node = Gio.DBusNodeInfo.new_for_xml(f'<node><interface name="{BUS}"><method name="Show"/></interface></node>')
     owner = Gio.bus_own_name(Gio.BusType.SESSION, BUS, Gio.BusNameOwnerFlags.NONE,

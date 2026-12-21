@@ -103,7 +103,7 @@ In **Settings → Library → Lyrics sources**, add folders of `.lrc` or `.txt` 
 
 ## Optional components
 
-- **Downloader**. Place the separately installed add-on at `downloader/` in the project root. That directory should contain the `audioforge/` Python package. When `downloader/` is absent, set `AF_DOWNLOADER_DIR` to point to the installation. Follow the add-on’s installation instructions for its separate dependencies. Playback and library management work without the add-on.
+- **Downloader**. Extract the separate downloader ZIP and put its `downloader/` folder next to `app/` in an installed copy on Linux or Windows. In a source checkout, put it next to `player-app`. Restart AudioForge to enable Downloads on the desktop and paired web player. `AF_DOWNLOADER_DIR` points to an optional alternative location. The player works independently of the add-on. The downloader's source and packaging instructions live with the add-on.
 - **Audio analysis**. The optional analyzer uses a Python 3.12 environment at `analyzer-venv/` with `essentia-tensorflow` and model files in the data directory. Run `python scripts/download-analyzer-models.py` to review the model license and install the optional files. Analysis supplies filters such as mood, energy, and vocals.
 - **Online services**. Scrobbling, lyrics translation, and provider downloads depend on the relevant service and may require credentials.
 
@@ -142,7 +142,15 @@ If a music disk disconnects, the desktop and mobile players show its name and th
 
 ## Playback controls
 
-Use the speed selector in the desktop playback bar or on the phone’s Now Playing
+Click the speaker to mute or hold it for half a second to choose an output.
+Right-clicking also opens the output list. The **…** menu groups playback
+speed, the sleep timer, audio outputs and the desktop mini player.
+
+**Settings → Appearance → MilkDrop behind full-screen lyrics** enables a
+WebGL 2 background. It uses the existing spectrum feed and runs at up to
+12 fps while lyrics are open and playback is active. It is off by default.
+
+Use the speed selector in **…** or on the phone’s Now Playing
 screen. The reset button returns to 1.00×. The phone saves its speed in its browser.
 
 In **Settings → Playback**, choose the output device, enable dynamic
@@ -251,3 +259,13 @@ Python modules placed in `<data folder>/extensions/` are loaded at startup (`~/.
 
 An extra extension ;)
 https://drive.google.com/drive/folders/1kQFOLvi0XUtJep4fuUVIV-374Hik-Q_E
+
+### Playback and library options
+
+Select tracks with the arrow keys. Shift+Q appends the selection to the queue and Shift+N plays it next. Open the heart to change playlist membership. The track menu includes individual metadata fields and batch editing. The album stop option applies to the current playback session.
+
+Appearance includes light and dark palettes and a mini player gallery. Compatible WMZ files supply static image layers only. AudioForge provides the controls and never runs skin scripts. Omarchy colors are available when a local theme is installed.
+
+The phone player shares display, sorting, playback and lyrics preferences through the paired server. Changes apply when the page reloads on another device. The sleep timer runs in the playing browser. A suspended browser can delay the timer.
+
+Desktop settings are grouped into expandable sections. In full-screen lyrics, the controls below the cover include playback speed, sleep timer, audio output and, in the desktop app, the mini player.

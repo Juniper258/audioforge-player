@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="i18n.js"></script>
+<script src="download-quality.js"></script>
 <script src="m3u.js"></script>
 <script src="player-controls.js"></script>
 <script src="escape.js"></script>
@@ -89,8 +90,11 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 .ghost { color: var(--muted); } .ghost:hover { color: var(--text); }
 
 .thead, .row { display: grid; grid-template-columns: 44px minmax(0, 4fr) minmax(0, 3fr) 60px 64px 60px; align-items: center; gap: 12px; padding: 0 12px; }
-.thead { color: var(--muted); font-size: 12.5px; border-bottom: 1px solid var(--line); height: 34px; position: sticky; top: 64px; background: var(--bg); z-index: 3; }
-.thead span { cursor: pointer; }
+.thead { color: var(--muted); font-size: 12.5px; border-radius: 999px; height: 34px; position: sticky; top: 64px; background: var(--bg); z-index: 3; }
+.thead [data-sort] { cursor: pointer; }
+.thead [data-sort="duration"] { display:grid; place-items:center; height:100%; }
+.thead [data-sort="duration"] svg { width:18px; height:18px; }
+.thead > :first-child { text-align:right; }
 .row { height: 56px; border-radius: 6px; }
 .row:hover { background: var(--hover); }
 .row.sel { background: #2c2c3a; }
@@ -108,7 +112,7 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 .row.ghost .ghb, .row.ghost .pvbtn { opacity: 0; transition: opacity .12s; }
 .row.ghost:hover .ghb, .row.ghost:hover .pvbtn { opacity: 1; }
 .row.ghost .badge { border-style: dashed; }
-.row .d { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.row .d { color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 .row .hrt { opacity: 0; color: var(--muted); }
 .row:hover .hrt, .row .hrt.on { opacity: 1; }
 .hrt.on { color: var(--accent) !important; }
@@ -194,6 +198,13 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 #seekWaveform { width: 100%; color: var(--muted); }
 #seekProgress { width: 0; background: var(--accent); opacity: .25; }
 .extra { display: flex; align-items: center; justify-content: flex-end; gap: 14px; color: var(--muted); }
+#bmute { touch-action: manipulation; -webkit-touch-callout: none; }
+#playOptions button:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+#playOptions svg { width: 18px; height: 18px; }
+#playOptions .on, .outputs .on, #bmore.on { color: var(--accent); }
+.outputs { max-width: min(420px, 90vw); max-height: 60vh; overflow: auto; overflow-wrap: anywhere; }
+.outputs .on::before { content: "✓ "; }
+#milkdrop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .48; }
 .extra button:hover { color: var(--text); }
 .extra .on { color: var(--accent); }
 .vol { width: 110px; flex: none; }
@@ -202,8 +213,8 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 #installedUpdateNotice span { flex: 1 1 200px; }
 #installedUpdateNotice button { border: 0; border-radius: 999px; padding: 5px 12px; background: var(--menuh); color: var(--text); font: inherit; font-size: 12px; }
 #bspeed { white-space: nowrap; }
-#bspeed span { display: inline-block; vertical-align: top; line-height: 20px; margin-left: 4px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#bspeed span:empty { display: none; }
+#speedLbl { display: inline-block; vertical-align: top; line-height: 20px; margin-left: 4px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#speedLbl:empty { display: none; }
 #bspeed:disabled { opacity: .4; }
 .spdm { padding: 10px 12px 12px; min-width: 210px; width: 210px; }
 .spdm .spdv { font-size: 20px; font-weight: 800; text-align: center; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
@@ -227,7 +238,7 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 @media (max-width: 1050px) {
   .app { --sideW: 210px; }
   .thead, .row { grid-template-columns: 34px minmax(0, 1fr) 0 46px 60px 48px; gap: 8px; }
-  .thead span:nth-child(3), .row .al { display: none; }
+  .thead span:nth-child(3), .row .al { visibility:hidden; }
   .pbar { grid-template-columns: 1fr minmax(300px, 2fr) auto; }
   .vol { width: 80px; }
 }
@@ -290,14 +301,17 @@ body.mini-on .app { visibility: hidden; }
 .connbar svg { width: 20px; height: 20px; flex: none; }
 .connbar .tx { min-width: 0; } .connbar b { display: block; } .connbar .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .connbar button { background: #000; color: #fff; border: 0; border-radius: 99px; padding: 7px 14px; font-weight: 700; cursor: pointer; flex: none; }
-.set { max-width: 720px; display: grid; gap: 18px; }
-.snav { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
-.snav button { padding: 7px 14px; border-radius: 99px; background: var(--hover); font-size: 13.5px; font-weight: 600; color: var(--text); }
-.snav button:hover { background: var(--line); }
+.set { max-width: 720px; display: grid; gap: 9px; }
+.set > details { border-radius:var(--r3); background:var(--panel); scroll-margin-top:84px; min-width:0; }
+.set > details > summary { display:flex; align-items:center; justify-content:space-between; cursor:pointer; padding:17px 20px; font-size:16px; font-weight:600; border-radius:inherit; }
+.set > details > summary::-webkit-details-marker { display:none; }
+.set > details > summary:hover { background:var(--hover); }
+.set > details > summary::after { content:""; width:8px; height:8px; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(-45deg); margin-right:4px; }
+.set > details[open] > summary::after { transform:rotate(45deg); }
+.set > details > .sgrp { padding-top:6px; }
 .sgrp { display: grid; gap: 14px; padding: 18px 20px 20px; background: var(--panel); border-radius: 12px; scroll-margin-top: 84px; }
-.sgrp h2 { margin: 0 0 2px; font-size: 20px; }
 .sgrp h4 { margin: 8px 0 -4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.sgrp > h2 + h4 { margin-top: 0; }
+.sgrp > h4:first-child { margin-top: 0; }
 .sgrp label.ck { display: flex; gap: 8px; align-items: center; }
 .sgrp select, .sgrp textarea, .sgrp input[type=text], .sgrp input[type=password] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
 .sgrp select { width: max-content; max-width: 100%; }
@@ -346,22 +360,12 @@ body.mini-on .app { visibility: hidden; }
 .nbadge.hide, .dlopts.hide { display: none; }
 .dpill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--hover); }
 .dpill.on { color: #4ad27e; } .dpill.off { color: #e46262; }
-.svc-toggles { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
-.svc-toggle { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--hover); border: 1.5px solid var(--line); cursor: pointer; font-size: 12.5px; font-weight: 600; transition: border-color .15s, opacity .15s; user-select: none; }
-.svc-toggle:hover { border-color: var(--muted); }
-.svc-toggle.act { border-color: #4ad27e; }
-.svc-toggle .svc-ck { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--muted); display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s; flex-shrink: 0; }
-.svc-toggle.act .svc-ck { background: #4ad27e; border-color: #4ad27e; }
-.svc-toggle .svc-ck svg { width: 11px; height: 11px; stroke: #000; stroke-width: 2.5; fill: none; opacity: 0; transition: opacity .15s; }
-.svc-toggle.act .svc-ck svg { opacity: 1; }
-.svc-toggle .svc-info { color: var(--muted); font-weight: 400; font-size: 11px; margin-left: 2px; }
 .dlform { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
 .dlform input { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 11px 16px; color: var(--text); font-size: 14px; }
 .dlcard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; display: grid; gap: 8px; }
 .dlsrc { display: flex; gap: 16px; align-items: center; } .dlsrc img { width: 110px; height: 110px; border-radius: 8px; object-fit: cover; }
 .dlsrc h2 { margin: 2px 0 4px; } .dlsrc .kind { font-size: 12px; color: var(--muted); font-weight: 700; }
 .err { color: #e46262; } .warn { color: #e0a94a; font-size: 13px; }
-.dlwhere { display: flex; gap: 10px; flex-wrap: wrap; }
 .dldest input { flex: 1; min-width: 160px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; color: var(--text); }
 .dlth { width: 34px; height: 34px; border-radius: 4px; object-fit: cover; }
 .dltag { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--muted); vertical-align: middle; }
@@ -704,21 +708,6 @@ html:not([data-downloader]) [data-requires-downloader] { display: none !importan
 [data-skip][hidden], #clearQueue[hidden] { display: none !important; }
 
 
-@font-face {
-  font-family: "AudioForge Inter";
-  src: url("/fonts/windows/Inter.ttf") format("truetype");
-  font-style: normal; font-weight: 100 900; font-display: swap;
-}
-@font-face {
-  font-family: "AudioForge Noto Sans";
-  src: url("/fonts/windows/NotoSans.ttf") format("truetype");
-  font-style: normal; font-weight: 100 900; font-display: swap;
-}
-@font-face {
-  font-family: "AudioForge Adwaita Sans";
-  src: url("/fonts/windows/AdwaitaSans.ttf") format("truetype");
-  font-style: normal; font-weight: 100 900; font-display: swap;
-}
 
 html.windows-ui body { line-height: var(--ui-line-height, 1.4); }
 html.windows-ui :is(select, textarea):not(#lyed) { font-family: inherit; }
@@ -761,6 +750,8 @@ html.desktop-window #right .rhead { padding-top: 38px; }
 <script>(function(){var o={passive:false};function b(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,b)});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o)})();</script>
 <link rel="stylesheet" href="/changelog.css">
 <script src="/changelog.js"></script>
+<link rel="stylesheet" href="library-options.css">
+<script src="library-options.js"></script>
 </head>
 <body>
 <div style="position:fixed;top:12px;right:12px;z-index:100;max-width:calc(100% - 24px)">
@@ -850,16 +841,20 @@ html.desktop-window #right .rhead { padding-top: 38px; }
     <div class="extra">
       <button id="bnpv" title="Show what's playing"><svg class="lu" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m7 9.5 4 2.5-4 2.5z"/></svg></button>
       <button id="blyr" title="Full-screen lyrics (L)"><svg class="lu" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
-      <button id="bminibar" title="Mini player" aria-label="Mini player" hidden><svg class="lu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="6" height="5" rx="1"/></svg></button>
       <button id="bque" title="Queue"><svg class="lu" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M10 12H3"/><path d="M10 19H3"/><path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z"/></svg></button>
-      <button id="bsleep" title="Sleep: stop the music later"><svg class="lu" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <button id="bspeed" title="Playback speed" aria-label="Playback speed"><svg class="lu" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span id="speedLbl"></span></button>
-      <button id="bmute" title="Mute"></button>
+      <button id="bmore" title="More playback options" aria-label="More playback options"><svg class="lu" viewBox="0 0 24 24"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="4"/></svg></button>
+      <button id="bmute" title="Mute · Hold to choose audio output" aria-label="Mute · Hold to choose audio output"></button>
       <div class="slider vol" id="vol"><div class="tr"><div class="fl"></div></div><div class="kn"></div></div>
     </div>
   </footer>
 </div>
-<div class="lyfs" id="lyfs"><canvas class="lybd" id="lybd" width="16" height="16"></canvas><div class="lyin"><div class="lyh"><b data-i18n>Lyrics</b><span id="lyfsbtns"></span><button class="lypill" id="lyfollow" style="display:none" data-i18n>Follow</button><button class="ibtn" id="lyqbtn" title="Show the queue (Q)"><svg class="lu" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M11 19H3"/><path d="M21 16V5"/><circle cx="18" cy="16" r="3"/></svg></button><button class="ibtn" id="lyedit" title="Edit lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="ibtn" id="lyfull" title="Full screen (F11)"><svg class="lu" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button><button class="ibtn" id="lyshrink" title="Close the lyrics (Esc)"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8"/><path d="M9 19.8V15m0 0H4.2M9 15l-6 6"/><path d="M15 4.2V9m0 0h4.8M15 9l6-6"/><path d="M9 4.2V9m0 0H4.2M9 9 3 3"/></svg></button></div><div class="lyhd" id="lyhd"></div><div class="lyb" id="lyb"><div class="lycov" id="lycov"><div id="lycovArt"></div><div class="t"></div><div class="a"></div></div><div class="lyl" id="lyfsl"></div><div class="lyqp" id="lyqp"></div></div></div></div>
+<div id="playOptions" class="menu" hidden>
+      <button id="bminibar" title="Mini player" aria-label="Mini player" hidden><svg class="lu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="6" height="5" rx="1"/></svg><span data-i18n>Mini player</span></button>
+      <button id="bsleep" title="Sleep: stop the music later"><svg class="lu" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span data-i18n>Sleep timer</span></button>
+      <button id="bspeed" title="Playback speed" aria-label="Playback speed"><svg class="lu" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span data-i18n>Playback speed</span><span id="speedLbl"></span></button>
+      <button id="boutput" title="Audio output device" aria-label="Audio output device"><svg class="lu" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.1"/></svg><span data-i18n>Audio output device</span></button>
+</div>
+<div class="lyfs" id="lyfs"><canvas class="lybd" id="lybd" width="16" height="16"></canvas><div class="lyin"><div class="lyh"><b data-i18n>Lyrics</b><span id="lyfsbtns"></span><button class="lypill" id="lyfollow" style="display:none" data-i18n>Follow</button><button class="ibtn" id="lyqbtn" title="Show the queue (Q)"><svg class="lu" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M11 19H3"/><path d="M21 16V5"/><circle cx="18" cy="16" r="3"/></svg></button><button class="ibtn" id="lyedit" title="Edit lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button class="ibtn" id="lyfull" title="Full screen (F11)"><svg class="lu" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button><button class="ibtn" id="lyshrink" title="Close the lyrics (Esc)"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8"/><path d="M9 19.8V15m0 0H4.2M9 15l-6 6"/><path d="M15 4.2V9m0 0h4.8M15 9l6-6"/><path d="M9 4.2V9m0 0H4.2M9 9 3 3"/></svg></button></div><div class="lyhd" id="lyhd"></div><div class="lyb" id="lyb"><div class="lycov" id="lycov"><div id="lycovArt"></div><div class="lyMeta"><div><div class="t"></div><div class="a"></div></div><div id="lyActions"><button id="lyFav" title="Liked songs"></button></div></div><div id="lyControls"></div></div><div class="lyl" id="lyfsl"></div><div class="lyqp" id="lyqp"></div></div></div></div>
 <div id="desktopResize" aria-hidden="true" hidden></div>
 <div class="toast" id="toast"></div>
 <div class="connbar" id="connbar" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zm0 2v14h8V4zm4 15a1 1 0 100 2 1 1 0 000-2z"/></svg><div class="tx"><b id="connwho"></b><div class="s" id="conntx"></div></div><button id="conngo" data-i18n>Pass to the PC</button></div>
@@ -872,6 +867,7 @@ addEventListener("error", e => clog("ERROR " + e.message + " (line " + e.lineno 
 addEventListener("unhandledrejection", e => clog("PROMISE " + (e.reason && (e.reason.stack || e.reason))));
 { let last = performance.now(); setInterval(() => { const n = performance.now(); if (!document.hidden && n - last > 2000) clog("STALL " + Math.round(n - last) + " ms at " + location.hash); last = n; }, 500); }
 const $ = s => document.querySelector(s);
+const libraryCollator = new Intl.Collator(LOCALE, { sensitivity: "base" });
 const windowsUI = /Windows/i.test(navigator.userAgent);
 document.documentElement.classList.toggle("windows-ui", windowsUI);
 function bindDesktopWindow() {
@@ -975,7 +971,7 @@ const MI = Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, LU(v, k === "heartf" ? " luf" : "")]));
 const img = (key, cls = "", big = false, icon = IC.note, lazy = true) => {
   const placeholder = `<div class="ph ${cls}">${icon}</div>`;
-  return key ? `<img ${lazy ? 'loading="lazy" ' : ""}class="${cls}" data-ph="${esc(placeholder)}" src="/cover/${encodeURIComponent(key)}?s=${big ? 1 : 2}">` : placeholder;
+  return key ? `<img ${lazy ? 'loading="lazy" ' : ""}class="${cls}" data-ph="${esc(placeholder)}" src="/cover/${encodeURIComponent(key)}?s=${big === 3 ? 3 : big ? 1 : 2}">` : placeholder;
 };
 document.addEventListener("error", e => {
   if (e.target.matches?.("img[data-ph]")) e.target.outerHTML = e.target.dataset.ph;
@@ -1070,13 +1066,15 @@ async function toggleFavAlbum(a) {
   computeFavAlbums(); renderSide(); toast(fav ? _t("Album added to favorites") : _t("Album removed from favorites"));
 }
 function albumCompleteness(a) {
+  if (a.completeness) return a.completeness;
   const tot = {};
   for (const i of a.ids) { const t = byId.get(i); tot[t.sub || 0] = Math.max(tot[t.sub || 0] || 0, t.tracktotal || 0); }
   const total = Object.values(tot).reduce((x, y) => x + y, 0);
-  return { have: a.ids.length, total, ratio: total ? Math.min(1, a.ids.length / total) : -1 };
+  a.completeness = { have: a.ids.length, total, ratio: total ? Math.min(1, a.ids.length / total) : -1 };
+  return a.completeness;
 }
 function sortAlbums(list, key) {
-  const c = (x, y) => String(x).localeCompare(String(y), LOCALE, { sensitivity: "base" });
+  const c = libraryCollator.compare;
   const L = [...list];
   if (key === "complete") L.sort((a, b) => (albumCompleteness(b).ratio - albumCompleteness(a).ratio) || (b.ids.length - a.ids.length));
   else if (key === "count") L.sort((a, b) => b.ids.length - a.ids.length);
@@ -1136,7 +1134,7 @@ let listSort = "custom", listOrder = [];
 try { listSort = localStorage.getItem("listSort") || "custom"; listOrder = JSON.parse(localStorage.getItem("listOrder") || "[]"); } catch {}
 function plSync() { api("/api/settings", { pl_sort: listSort, pl_order: listOrder }, "PUT").catch(() => {}); }
 function sortedPlaylists() {
-  const L = PLAYLISTS.slice(), c = (a, b) => a.name.localeCompare(b.name, LOCALE, { sensitivity: "base" });
+  const L = PLAYLISTS.slice(), c = (a, b) => libraryCollator.compare(a.name, b.name);
   if (listSort === "name") return L.sort(c);
   if (listSort === "recent") return L.sort((a, b) => (b.created || 0) - (a.created || 0));
   if (listSort === "size") return L.sort((a, b) => b.n - a.n);
@@ -1318,7 +1316,7 @@ let SEL = new Set(), SEL_ANCHOR = null, SELL = null;
 function songList(ids, opts = {}) {
   const id = "vl" + Math.random().toString(36).slice(2);
   curList = { id, ids, opts };
-  const head = `<div class="thead"><span>#</span><span data-sort="title">${_t("Title")}</span><span data-sort="album">${opts.noAlbum ? "" : _t("Album")}</span><span data-sort="added" style="text-align:right">${_t("Format")}</span><span></span><span data-sort="duration" style="text-align:right">${LU('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}</span></div>`;
+  const head = `<div class="thead"><span>#</span><span data-sort="title">${_t("Title")}</span><span data-sort="album">${opts.noAlbum ? "" : _t("Album")}</span><span data-sort="added" style="text-align:right">${_t("Format")}</span><span></span><span data-sort="duration" title="${_t("Duration")}">${LU('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}</span></div>`;
   setTimeout(() => drawList(), 0);
   return head + `<div class="vlist" id="${id}" style="height:${ids.length * RH}px"></div>`;
 }
@@ -1332,16 +1330,17 @@ function rowHtml(t, i, opts) {
     <span class="acts"><button class="hrt ${t.fav ? "on" : ""}" data-fav="${t.id}">${t.fav ? IC.heart : IC.heartO}</button>${opts.rm ? `<button class="rmb" data-rm="${t.id}" title="${opts.rm === "playlist" ? _t("Remove from this playlist") : _t("Remove from the folder (to the trash)")}"><svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M19 13H5v-2h14z"/></svg></button>` : ""}</span>
     <span class="d">${fmt(t.duration)}</span></div>`;
 }
-function drawList() {
+function drawList(viewportOnly = false) {
   if (!curList) return;
   const box = document.getElementById(curList.id); if (!box) return;
   const main = $("#main"), top = box.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
   const from = Math.max(0, Math.floor((main.scrollTop - top) / RH) - 10), to = Math.min(curList.ids.length, from + Math.ceil(main.clientHeight / RH) + 20);
   const old = new Map(); for (const el of box.children) old.set(el._i, el);
   for (let i = from; i < to; i++) {
+    const was = old.get(i);
+    if (was && viewportOnly === true) { old.delete(i); continue; }
     const t = byId.get(curList.ids[i]);
     const h = t ? rowHtml(t, i, curList.opts) : ghostRow(curList.opts.ghosts && curList.opts.ghosts[i], i);
-    const was = old.get(i);
     if (was && was._h === h) { old.delete(i); continue; }
     if (!h) continue;
     const tp = document.createElement("template"); tp.innerHTML = h.trim();
@@ -1361,8 +1360,13 @@ function ghostRow(g, i) {
     <span class="acts"><button class="ghb" data-albget="${g.deezer_id}" data-title="${esc(g.title)}" title="${_t("Download this song")}">${IC.down}</button><button class="pvbtn" data-pv="${g.deezer_id}" title="${_t("Listen 30 s")}">${PVI}</button></span>
     <span class="d">${fmt(g.duration)}</span></div>`;
 }
-$("#main").addEventListener("scroll", () => requestAnimationFrame(drawList), { passive: true });
-window.addEventListener("resize", () => requestAnimationFrame(drawList));
+let listFrame = 0;
+function scheduleListFrame() {
+  if (listFrame) return;
+  listFrame = requestAnimationFrame(() => { listFrame = 0; drawList(true); });
+}
+$("#main").addEventListener("scroll", scheduleListFrame, { passive: true });
+window.addEventListener("resize", scheduleListFrame);
 document.addEventListener("dblclick", e => {
   const r = e.target.closest(".row"); if (!r || !curList) return;
   if (r.dataset.ghost || e.target.closest("button, a, [data-artist], [data-album]")) return;
@@ -1409,6 +1413,7 @@ document.addEventListener("click", e => {
   if (!r || !curList) { if (SEL.size && !e.target.closest("#selbar, .modal-bg, .pbar, .side, .rpanel")) selClear(); return; }
   if (r.dataset.ghost) return;
   const i = +r.dataset.i, id = +r.dataset.id;
+  curList.cursor = i;
   if (SELL !== curList.id) { SEL.clear(); SEL_ANCHOR = null; SELL = curList.id; }
   if (e.shiftKey && SEL_ANCHOR !== null) {
     if (!(e.ctrlKey || e.metaKey)) SEL.clear();
@@ -1430,7 +1435,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("click", async e => {
   const f = e.target.closest("[data-fav]"); if (!f) return;
-  e.stopPropagation(); toggleFav(+f.dataset.fav);
+  e.stopPropagation(); membership(+f.dataset.fav);
   if (LOOK.anim && f.animate) f.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }], { duration: 320, easing: "ease-out" });
 });
 document.addEventListener("click", e => {
@@ -1526,10 +1531,25 @@ function vSearch() {
     ${al.length ? `<h2>${_t("Albums")}</h2><div class="grid">${al.map(cardAlbum).join("")}</div>` : ""}
     ${has("songs") ? `<h2>${_t("Songs")} <span class="muted" style="font-size:14px">${songs.length}</span></h2>${songs.length ? songList(songs) : `<div class="empty">${_t("Nothing matches “{q}”.", { q: esc($("#q").value) })}</div>`}` : (pls.length ? "" : `<div class="empty">${_t("Nothing matches “{q}”.", { q: esc($("#q").value) })}</div>`)}</div>`;
 }
-$("#q").addEventListener("input", () => { if (!location.hash.startsWith("#search")) go("search"); else vSearch(); });
+let searchFrame = 0;
+$("#q").addEventListener("keydown", e => {
+  const url = e.target.value.trim();
+  if (e.key === "Enter" && /^https:\/\/open\.spotify\.com\/(intl-[a-z-]+\/)?(album|playlist|track)\/[A-Za-z0-9]{22}/.test(url)) {
+    e.preventDefault();
+    showPreview(url);
+  }
+});
+$("#q").addEventListener("input", () => {
+  if (!location.hash.startsWith("#search")) { go("search"); return; }
+  if (searchFrame) return;
+  searchFrame = requestAnimationFrame(() => {
+    searchFrame = 0;
+    if (location.hash.startsWith("#search")) vSearch();
+  });
+});
 let songSort = localStorage.getItem("songSort2") || "playlist";
 function sortedIds(ids, key) {
-  const c = (a, b) => String(a).localeCompare(String(b), LOCALE, { sensitivity: "base" });
+  const c = libraryCollator.compare;
   const L = ids.map(i => byId.get(i));
   if (key === "playlist") return ids;
   if (key === "artist") L.sort((a, b) => c(a.artist, b.artist) || c(a.album, b.album) || a.disc - b.disc || a.track - b.track);
@@ -1540,7 +1560,7 @@ function sortedIds(ids, key) {
   return L.map(t => t.id);
 }
 function listPage(title, kind, ids, sub, coverKey, icon) {
-  return `<div class="view"><div class="hero${kind === _t("Artist") ? " hero-round" : ""}">${coverKey === "heart" ? `<div class="ph">${IC.heart}</div>` : img(coverKey, "", true, icon)}<div><div class="kind">${kind}</div><h1>${esc(title)}</h1><div class="meta">${sub}</div></div></div>
+  return `<div class="view"><div class="hero${kind === _t("Artist") ? " hero-round" : ""}">${coverKey === "heart" ? `<div class="ph">${IC.heart}</div>` : img(coverKey, "", 3, icon)}<div><div class="kind">${kind}</div><h1>${esc(title)}</h1><div class="meta">${sub}</div></div></div>
     <div class="pacts"><button class="fab" id="playall">${IC.play}</button><button class="ghost" id="shufall" title="${_t("Shuffle")}"><svg viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M14.8 4H20v5.2l-1.9-1.9-12.7 12.6L4 18.5 16.6 6zM4 5.4 5.4 4l5 5-1.4 1.4zm10.6 9.2 1.4-1.4 2.1 2.1L20 13.4V20h-6.6l1.9-1.9z"/></svg></button></div>`;
 }
 function bindPlayAll(ids) {
@@ -1574,8 +1594,17 @@ function vAlbum(key) {
   const a = albumByKey.get(key); if (!a) return vHome();
   pageCtx = { type: "album", name: a.name };
   const dur = a.ids.reduce((s, i) => s + (byId.get(i).duration || 0), 0);
-  $("#view").innerHTML = listPage(a.name, _t("Album"), a.ids, `<b>${artistLinks(a.artist)}</b>${a.year ? " · " + esc(a.year) : ""} · ${_t("{n} songs", { n: a.ids.length })} · ${durTxt(dur)}`, a.cover) + `<div id="alblist">${songList(a.ids, { noAlbum: true, noCover: true, trackNo: true })}</div></div>`;
+  $("#view").innerHTML = listPage(a.name, _t("Album"), a.ids, `<b>${artistLinks(a.artist)}</b>${a.year ? ` · <span data-year>${esc(a.year)}</span>` : ""} · ${_t("{n} songs", { n: a.ids.length })} · ${durTxt(dur)}`, a.cover) + `<div id="alblist">${songList(a.ids, { noAlbum: true, noCover: true, trackNo: true })}</div><p class="muted" id="albumDate" hidden></p></div>`;
   bindPlayAll(a.ids);
+  albumStop(a);
+  const footer = $("#albumDate");
+  const year = $("#view .meta [data-year]");
+  if (a.ids.length) api("/api/album-date/" + a.ids[0]).then(({date}) => {
+    if (!date || !footer.isConnected) return;
+    footer.textContent = _t("Release date") + " · " + albumDateText(date);
+    footer.hidden = false;
+    if (year) year.textContent = albumDateText(date);
+  }).catch(err => console.warn(err.message));
   const c = albumCompleteness(a);
   if (c.total > c.have) $("#view .meta").insertAdjacentHTML("beforeend", ` · <span class="pill" title="${_t("Tracks in your library out of the album's total")}">${_t("{a} of {b} tracks", { a: c.have, b: c.total })}</span>`);
   const fb = document.createElement("button"); fb.className = "ghost hrt" + (isFavAlbum(a) ? " on" : ""); fb.title = _t("Favorite album"); fb.style.opacity = 1;
@@ -1604,7 +1633,7 @@ function vArtist(name) {
 }
 async function artistDiscover(name) {
   const el = document.getElementById("artdisc"); if (!el) return;
-  el.innerHTML = `<div class="empty2">${_t("Searching Deezer…")}</div>`;
+  el.innerHTML = skeleton();
   const d = await api("/api/artist-discover?name=" + encodeURIComponent(name)).catch(() => null);
   if (pageCtx.name !== name || !document.getElementById("artdisc")) return;
   if (!d || !d.found) { el.innerHTML = ""; return; }
@@ -1613,7 +1642,7 @@ async function artistDiscover(name) {
     <div class="acts"><button class="pvbtn" onclick="playIds([${t.have}],0)" title="${_t("Play")}">${PVI}</button></div></div>`;
   const relCard = a => `<div class="card" data-recalbum="${a.id}"><img loading="lazy" src="${esc(a.cover)}">
     ${a.have ? `<span class="rbadge">${_t("In your library")}</span>` : ""}
-    <div class="t">${esc(a.title)}</div><div class="s">${({ single: _t("Single"), ep: "EP", compile: _t("Compilation") })[a.type] || _t("Album")}${a.year ? " · " + esc(a.year) : ""}</div></div>`;
+    <div class="t">${esc(a.title)}</div><div class="s">${({ single: _t("Single"), ep: "EP", compile: _t("Compilation") })[a.type] || _t("Album")}${a.year ? " · " + releaseLabel(a.date || a.year) : ""}</div></div>`;
   const relArt = a => `<div style="width:120px;text-align:center;${a.inlib ? "cursor:pointer" : ""}" ${a.inlib ? `data-artist="${esc(a.name)}"` : ""}>
     <img loading="lazy" src="${esc(a.picture || "")}" style="width:96px;height:96px;border-radius:50%;object-fit:cover">
     <div class="t" style="margin-top:8px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</div>
@@ -1651,6 +1680,7 @@ const PL_SORTS = [["custom",_t("Playlist order")],["recent",_t("Recently added t
 const plSortOf = pid => { try { return JSON.parse(localStorage.getItem("plSort") || "{}")[pid] || "custom"; } catch { return "custom"; } };
 function setPlSort(pid, k) { let o = {}; try { o = JSON.parse(localStorage.getItem("plSort") || "{}"); } catch {} o[pid] = k; try { localStorage.setItem("plSort", JSON.stringify(o)); } catch {} }
 async function vPlaylist(pid) {
+  $("#view").innerHTML = skeleton();
   const pl = await api("/api/playlists/" + pid).catch(() => null); if (!pl) return vHome();
   const sort = plSortOf(pid);
   const vis = pl.ids.map((id, k) => [id, k]).filter(([id]) => byId.has(id));
@@ -1660,7 +1690,7 @@ async function vPlaylist(pid) {
   if (sort === "recent") ids = ids.slice().reverse();
   else if (sort !== "custom") ids = sortedIds(ids, sort);
   const hidden = pl.ids.length - vis.length;
-  $("#view").innerHTML = listPage(pl.name, _t("Playlist"), ids, `${pl.descr ? `<div class="pdesc">${esc(pl.descr)}</div>` : ""}${_t("{n} songs", { n: ids.length })} · ${durTxt(ids.reduce((x, i) => x + ((byId.get(i) || {}).duration || 0), 0))}${hidden ? ` · ${_t("{n} hidden", { n: hidden })}` : ""}${sort === "custom" ? "" : ` · ${_t("sorted by {by}", { by: PL_SORTS.find(x => x[0] === sort)[1].toLowerCase() })}`}`, cov) +
+  $("#view").innerHTML = listPage(pl.name, _t("Playlist"), ids, `${pl.descr ? `<div class="pdesc">${descriptionLinks(pl.descr)}</div>` : ""}${_t("{n} songs", { n: ids.length })} · ${durTxt(ids.reduce((x, i) => x + ((byId.get(i) || {}).duration || 0), 0))}${hidden ? ` · ${_t("{n} hidden", { n: hidden })}` : ""}${sort === "custom" ? "" : ` · ${_t("sorted by {by}", { by: PL_SORTS.find(x => x[0] === sort)[1].toLowerCase() })}`}`, cov) +
     `<div class="pacts" style="margin-top:-6px"><button class="secbtn" id="plren">${_t("Rename")}</button><button class="secbtn" id="pldesc">${_t("Description")}</button><button class="secbtn" id="pldel">${_t("Delete playlist")}</button></div>` +
     (ids.length ? songList(ids, { rm: "playlist", drag: sort === "custom" }) : `<div class="empty">${_t("Empty playlist. Right-click a song → “Add to playlist…”.")}</div>`) + "</div>";
   bindPlayAll(ids);
@@ -1725,12 +1755,11 @@ async function addToPlaylists(ids) {
     await loadPlaylists(); renderSide();
   };
 }
-function vSettings() {
+function vSettings(section) {
   curList = null;
   api("/api/settings").then(s => {
-    const sec = (id, title, body) => `<section class="sgrp" id="sg-${id}"><h2>${title}</h2>${body}</section>`;
+    const sec = (id, title, body) => `<details id="sg-${id}"><summary>${title}</summary><div class="sgrp">${body}</div></details>`;
     $("#view").innerHTML = `<div class="view"><div class="dhead"><h1>${_t("Settings")}</h1><button class="secbtn" data-go="tools">${_t("Maintenance…")}</button></div>
-      <nav class="snav">${[["lang", _t("Language")], ["updates", _t("Updates")], ["look", _t("Appearance")], ["play", _t("Playback")], ["lib", _t("Library")], ["acc", _t("Accounts & services")], ["ext", _t("Extras")], ["data", _t("Your data")], ["keys", _t("Shortcuts")]].map(([k, n]) => `<button data-sg="${k}">${n}</button>`).join("")}</nav>
       <div class="set">
       ${sec("lang", _t("Language"), `<label>${_t("App language")} <select id="slang"><option value="es" ${LANG === "es" ? "selected" : ""}>Español</option><option value="en" ${LANG === "en" ? "selected" : ""}>English</option></select></label>`)}
       ${sec("updates", _t("Updates"), '<div id="desktopUpdateSettings"></div>')}
@@ -1759,12 +1788,16 @@ function vSettings() {
       <label class="ck"><input type="checkbox" id="eqon" ${s.eq_on ? "checked" : ""}> ${_t("Equalizer on")} <span class="muted">${_t("(applied instantly)")}</span></label>
       <div id="eq" style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;opacity:${s.eq_on ? 1 : .45}"></div>
       <div class="row2">${Object.keys(EQ_PRESETS).map(n => `<button class="secbtn" data-eqp="${esc(n)}">${esc(_t(n))}</button>`).join("")}</div>
+      <div class="row2"><button id="savePreset" class="secbtn">${_t("Save preset")}</button><span id="userPresets" class="row2"></span></div>
       <h4>${_t("Similar songs")}</h4>
       ${simSettings(s)}`)}
       ${sec("lib", _t("Library"), `
+      <div class="row2"><span>${_t("Cached streams and waveforms")} · <span id="cacheSize">…</span></span><button id="clearMedia" class="secbtn" disabled>${_t("Clear cache")}</button></div>
+      <button class="secbtn" id="resetHidden">${_t("Restore hidden recommendations")}</button>
       <label class="ck"><input type="checkbox" id="sArtistPhotos" ${s.online_artist_photos ? "checked" : ""}> ${_t("Look up artist photos and details online")}</label>
       <div class="library-folder-settings"><div id="musicFolderSettings"></div><div id="lyricsFolderSettings"></div></div>
       <div class="row2"><button class="btn" id="sscan" style="background:var(--hover);color:var(--text)">${_t("Rescan the library")}</button><button class="secbtn" data-go="tools">${_t("Duplicates and problems…")}</button></div>
+      ${downloaderAvailable ? '<div id="downloadFileSettings"></div>' : ""}
       <details id="blkDetails"><summary style="cursor:pointer"><h4 style="display:inline">${_t("Blocked artists")}</h4> <span class="muted" style="font-size:13px" id="blkCount"></span></summary>
       <span class="muted" style="font-size:13px">${_t(downloaderAvailable ? "They don't show up, don't play and AudioForge doesn't download them." : "Their songs are hidden from your library.")}</span>
       <div id="blk" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
@@ -1774,7 +1807,7 @@ function vSettings() {
       ${downloaderAvailable ? `<h4>Spotify & Tidal</h4>
       <label class="ck"><input type="checkbox" id="srsync" ${s.remote_sync ? "checked" : ""}> ${_t("Also remove from Spotify and Tidal what I delete or block here")}</label>
       <label class="ck"><input type="checkbox" id="sOnlineRecs" ${s.online_recommendations ? "checked" : ""}> ${_t("Update online recommendations automatically")}</label>
-      <div class="rset" id="sremote"><span class="muted">${_t("Checking Spotify and Tidal status…")}</span></div>` : ""}
+      <div class="rset" id="sremote"><span class="muted">${_t("Checking Spotify and Tidal status…")}</span></div><div id="downloadAccounts"></div>` : ""}
       <h4>Last.fm</h4>
       <span class="muted" style="font-size:13px">${_t("Scrobbles what you listen to there.")}</span>
       <div id="slastfm"></div>
@@ -1802,13 +1835,19 @@ function vSettings() {
       <div><button class="secbtn" id="dximpgo">${_t("Import data")}</button> <span class="muted" id="dximpout"></span></div>
 `)}
       ${sec("keys", _t("Keyboard shortcuts"), '<div class="keys" id="shortcutRows"></div><button class="secbtn" id="shortcutReset">' + _t("Reset shortcuts") + '</button>')}
-      <details class="sgrp" style="opacity:.55"><summary class="muted" style="cursor:pointer;font-size:12px">${_t("More")}</summary><button class="secbtn" id="bmini">${_t("Mini player")}</button></details>
+      ${sec("more", _t("More"), '<button class="secbtn" id="bmini">'+_t("Mini player")+'</button>')}
       </div></div>`;
     updateControls.settings($("#desktopUpdateSettings"));
     updatePlaybackControls(s);
     updateShortcuts(s.shortcuts);
     renderShortcuts();
-    document.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => $("#sg-" + b.dataset.sg).scrollIntoView({ behavior: lkOn() ? "smooth" : "auto", block: "start" }));
+    downloadAccounts();
+    downloadFileSettings();
+    const target = document.getElementById("sg-" + (section === "accounts" ? "acc" : section));
+    if (target) {
+      target.open = true;
+      target.scrollIntoView({block:"start"});
+    }
     $("#bmini").onclick = () => miniSet(true);
     $("#healthSettings").onclick = () => loadHealth(true);
     $("#sArtistPhotos").onchange = async e => {
@@ -1883,6 +1922,7 @@ function vSettings() {
       $("#blk").querySelectorAll("[data-unblock]").forEach(b => b.onclick = async () => { await blockArtist(b.dataset.unblock, false); drawBlk(); }); };
     drawBlk();
     drawEq(s); bindLookPanel();
+    setupOptions(s);
     $("#srg").value = s.replaygain || "off";
     $("#sfade").oninput = () => { $("#sfadev").textContent = $("#sfade").value + " s"; };
     for (const [id, key] of [["dynamicNormalization", "dynamic_normalization"], ["monoDownmix", "mono"], ["balanceEnabled", "balance_on"], ["audioBalance", "balance"]]) {
@@ -1930,6 +1970,15 @@ function vSettings() {
     if (downloaderAvailable) $("#srsync").onchange = () => api("/api/settings", { remote_sync: $("#srsync").checked }, "PUT")
       .then(() => { toast($("#srsync").checked ? _t("It will also be removed on Spotify and Tidal") : _t("It will only be removed here")); remoteBox(); }).catch(e => toast(e.message));
     simSettingsWire();
+    $("#smilk").onchange = async e => {
+      const box = e.target;
+      box.disabled = true;
+      try {
+        milkEnabled = (await api("/api/settings", {milkdrop: box.checked}, "PUT")).milkdrop;
+        visSync();
+      } catch (err) { box.checked = !box.checked; toast(err.message); }
+      finally { box.disabled = false; }
+    };
     $("#svis").onchange = () => api("/api/settings", { visualizer: $("#svis").checked }, "PUT")
       .then(() => { VIS_ON = $("#svis").checked; visSync(); toast(VIS_ON ? _t("Bars on") : _t("Bars off")); })
       .catch(e => { toast(e.message); $("#svis").checked = !$("#svis").checked; });
@@ -1970,6 +2019,7 @@ function drawEq(s) {
   };
   $("#eq").querySelectorAll("input").forEach(r => r.oninput = () => { $("#" + r.id + "v").textContent = (r.value > 0 ? "+" : "") + r.value + " dB"; send(); });
   $("#eqon").onchange = send;
+  presetButtons(s,send);
   document.querySelectorAll("[data-desktop-setting]").forEach(input => {
     input.onchange = () => api("/api/settings", { [input.dataset.desktopSetting]: input.checked }, "PUT").then(updatePlaybackControls).catch(e => {
       input.checked = !input.checked; toast(e.message);
@@ -2164,13 +2214,16 @@ function lySync() {
 function lyFsOpen() {
   if (lyr.fs) return;
   musicVideo.close();
+  lyricsControls(true);
   lyr.fs = true; $("#lyfs").classList.remove("out"); $("#lyfs").classList.add("on"); $("#blyr").classList.add("on"); closeMenu();
+  visSync();
   lyQueueSet(lyQ);
   lyRender();
 }
 function lyFsClose() {
   if (!lyr.fs) return;
-  lyr.fs = false; $("#lyfs").classList.remove("on"); $("#blyr").classList.remove("on");
+  lyricsControls(false);
+  lyr.fs = false; visSync(); $("#lyfs").classList.remove("on"); $("#blyr").classList.remove("on");
   if (lkOn()) { const f = $("#lyfs"); f.classList.add("out"); setTimeout(() => f.classList.remove("out"), 170); }
   $("#lyqp").innerHTML = "";
   if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
@@ -2605,6 +2658,7 @@ function openMultiMenu(ids, x, y) {
     ${it("play", "play", _t("Play"))}${it("next", "next", _t("Play next"))}${it("end", "end", _t("Add to end of queue"))}
     <hr>${it("fav", "heart", _t("Add to Liked songs"))}${it("pl", "plus", _t("Add to playlist…"))}
     ${pageCtx.type === "playlist" ? it("plrm", "minus", _t("Remove from this playlist")) : ""}
+    ${it("batch", "pencil", _t("Edit tags…"))}
     ${it("trash", "trash", _t("Delete from disk (to the trash)…"), 'class="danger"')}
     <hr>${it("none", "minus", _t("Clear selection (Esc)"))}`;
   document.body.appendChild(menuEl);
@@ -2612,6 +2666,7 @@ function openMultiMenu(ids, x, y) {
   menuEl.onclick = async ev => {
     const b = ev.target.closest("[data-m]"); if (!b) return; closeMenu();
     const m = b.dataset.m;
+    if (m === "batch") return batchTags(ids);
     if (m === "none") return selClear();
     if (m === "play") { selClear(); return playIds(ids, 0, false, { type: "mix", name: _t("{n} songs", { n: ids.length }) }); }
     if (m === "next" || m === "end") { await api("/api/queue/add", { ids, next: m === "next" }); toast(_t("{n} songs added to queue", { n: ids.length })); return setTimeout(renderRight, 200); }
@@ -2664,7 +2719,7 @@ function openSongMenu(id, x, y, r) {
     <hr>${it("sim", "spark", _t("Similar songs"))}${it("radio", "radio", _t("Song radio"))}
     <hr>${it("album", "disc", _t("Go to album"))}${arts.map(n => it("artist", "person", _t("Go to {name}", { name: esc(n) }), `data-n="${esc(n)}"`)).join("")}
     <hr><button class="mmore" data-more>${MI.dots}<span>${_t("More options")}</span><i>›</i></button>
-    <div class="msub" hidden>${it("tags", "pencil", _t("Edit tags…"))}${it("export", "share", _t("Export…"))}${downloaderAvailable ? it("links", "link", _t("Copy link…")) : ""}${it("open", "folder", _t("Show in folder"))}
+    <div class="msub" hidden>${it("copytags", "link", _t("Copy details…"))}${it("tags", "pencil", _t("Edit tags…"))}${it("export", "share", _t("Export…"))}${downloaderAvailable ? it("links", "link", _t("Copy link…")) : ""}${it("open", "folder", _t("Show in folder"))}
       ${it("lyedit", "pencil", _t("Edit lyrics…"))}
       ${arts.map(n => it("block", "ban", _t("Block {name}", { name: esc(n) }), `data-n="${esc(n)}" class="danger"`)).join("")}
       ${it("trash", "trash", _t("Delete from disk…"), 'class="danger"')}</div>`;
@@ -2685,6 +2740,7 @@ function openSongMenu(id, x, y, r) {
     if (m === "qrm") { await api("/api/queue/remove", { index: qi }); toast(_t("Removed from queue")); setTimeout(() => { lyQueueRender(); renderRight(); }, 150); }
     if (m === "next") { await api("/api/queue/add", { ids: [id], next: true }); toast(_t("Will play next")); }
     if (m === "end") { await api("/api/queue/add", { ids: [id] }); toast(_t("Added to queue")); }
+    if (m === "copytags") return copyTags(t,x,y);
     if (m === "fav") toggleFav(id);
     if (m === "pl") addToPlaylists([id]);
     if (m === "radio") go("radio", "s:" + id);
@@ -2728,7 +2784,12 @@ async function openLinksMenu(id, x, y) {
     await copyText(r[k]); toast(_t("{s} link copied", { s: k === "spotify" ? "Spotify" : "Tidal" }));
   };
 }
-const closeMenu = () => { if (menuEl) { menuEl.remove(); menuEl = null; } };
+const closeMenu = () => {
+  if (!menuEl) return;
+  if (menuEl.id === "playOptions") menuEl.hidden = true;
+  else menuEl.remove();
+  menuEl = null;
+};
 document.addEventListener("click", e => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
 
 const visEl = $("#vis"), visCx = visEl.getContext("2d");
@@ -2780,7 +2841,10 @@ function visDraw(vals) {
   }
 }
 function visClose() {
+  if (!visES && !visRaf && !visNext) return;
   if (visES) { visES.close(); visES = null; }
+  if (visRaf) { cancelAnimationFrame(visRaf); visRaf = 0; }
+  visNext = null;
   visLast = ""; visPeak = [];
   visCx.setTransform(1, 0, 0, 1, 0, 0);
   visCx.clearRect(0, 0, visEl.width, visEl.height);
@@ -2792,12 +2856,87 @@ function visPlace() {
   visGrad = null; visLast = ""; visPeak = [];
   visCx.setTransform(1, 0, 0, 1, 0, 0); visCx.clearRect(0, 0, visEl.width, visEl.height);
 }
+let milkWaves, milkEnabled = false, milkPlayer = null, milkLoading = false, milkLast = 0;
+function stopMilk() {
+  const canvas = $("#milkdrop");
+  milkPlayer = null;
+  if (!canvas) return;
+  canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+  canvas.remove();
+}
+function milkError(error) {
+  stopMilk();
+  milkEnabled = false;
+  toast(_t("MilkDrop unavailable"));
+  clog("MilkDrop " + error.message);
+}
+function startMilk() {
+  if (milkPlayer || milkLoading) return;
+  if (!window.butterchurn) {
+    milkLoading = true;
+    const script = document.createElement("script");
+    script.src = "/butterchurn.min.js";
+    script.onload = () => { milkLoading = false; visSync(); };
+    script.onerror = () => { milkLoading = false; milkError(new Error("Loading renderer failed")); };
+    document.head.appendChild(script);
+    return;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.id = "milkdrop";
+  canvas.width = 384;
+  canvas.height = 216;
+  $("#lybd").after(canvas);
+  try {
+    if (!canvas.getContext("webgl2", {alpha:false, antialias:false})) throw new Error("WebGL 2 unavailable");
+    milkPlayer = window.butterchurn.default.createVisualizer(null, canvas, {
+      width: canvas.width, height: canvas.height, pixelRatio: 1, meshWidth: 24, meshHeight: 16
+    });
+    milkPlayer.loadPreset({
+      baseVals: {wave_mode: 0, wave_a: 1, wave_scale: 2, decay: .965, warp: .4, zoom: 1.035},
+      shapes: [], waves: [], warp: "", comp: "", pixel_eqs: "",
+      init_eqs: a => a,
+      frame_eqs: a => {
+        a.rot = .018 * Math.sin(a.time * .45);
+        a.wave_r = .55 + .4 * Math.sin(a.time * .4);
+        a.wave_g = .55 + .4 * Math.cos(a.time * .35);
+        a.wave_b = .95;
+        return a;
+      }
+    });
+  } catch (e) { milkError(e); }
+}
+// Reconstruct a waveform from the shared spectrum without opening another audio capture.
+function milkFrame(bands) {
+  const now = performance.now();
+  if (!milkPlayer || now - milkLast < 1000 / 12) return;
+  milkLast = now;
+  const samples = new Uint8Array(1024);
+  if (!milkWaves) milkWaves = bands.map((_, j) => {
+    const step = .006 * Math.pow(1.28, j);
+    return Float32Array.from(samples, (_, i) => Math.sin(i * step + j));
+  });
+  for (let i = 0; i < samples.length; i++) {
+    let value = 0;
+    for (let j = 0; j < bands.length; j++) {
+      value += bands[j] * milkWaves[j][i];
+    }
+    samples[i] = Math.max(0, Math.min(255, 128 + value / 6));
+  }
+  try {
+    milkPlayer.render({audioLevels: {timeByteArray: samples, timeByteArrayL: samples, timeByteArrayR: samples}});
+  } catch (e) { milkError(e); }
+}
 function visSync() {
-  const want = VIS_ON && !document.hidden && !S.paused && !!S.track;
+  const playing = !document.hidden && !miniOn && !S.paused && !!S.track;
+  const milk = milkEnabled && lyr.fs && playing;
+  if (milk) startMilk(); else if (milkPlayer) stopMilk();
+  const want = (VIS_ON && playing) || milk;
   if (want && !visES && Date.now() >= visRetry) {
     visES = new EventSource("/api/vis");
     visES.onmessage = e => {
       let vals; try { vals = JSON.parse(e.data); } catch { return; }
+      if (milkPlayer) milkFrame(vals);
+      if (!VIS_ON) return;
       const k = vals.join(","); if (k === visLast) return;
       visLast = k;
       visNext = vals;
@@ -2807,7 +2946,7 @@ function visSync() {
   } else if (!want) visClose();
 }
 document.addEventListener("visibilitychange", visSync);
-api("/api/settings").then(s => { VIS_ON = s.visualizer !== false; visSync(); updatePlaybackControls(s); updateShortcuts(s.shortcuts); }).catch(() => {});
+api("/api/settings").then(s => { VIS_ON = s.visualizer !== false; milkEnabled = !!s.milkdrop; visSync(); updatePlaybackControls(s); updateShortcuts(s.shortcuts); }).catch(() => {});
 
 const fmtSpeed = v => (+v).toFixed(2).replace(/\.?0+$/, "") + "×";
 function paintSpeed() {
@@ -2908,12 +3047,20 @@ async function poll(force = false) {
     }
   }
 }
+function paintPlaybackModes() {
+  $("#bshuf").classList.toggle("on", !!S.shuffle); setAttr("#bshuf", "title", S.shuffle ? _t("Shuffle on") : _t("Shuffle off"));
+  setAttr("#bshuf", "aria-pressed", String(!!S.shuffle));
+  setHTML("#brep", S.repeat === "one" ? IC.rep1 : IC.rep); $("#brep").classList.toggle("on", !!S.repeat && S.repeat !== "off");
+}
+
 async function pollState(force) {
   let st; try { st = await api("/api/state"); } catch { return; }
   showInstalledUpdate(st.installed_update);
   if (!st.track && lastTrackId && !st.paused && !poll.gap) { poll.gap = true; setTimeout(poll, 50); return; }
   if (S.paused && !st.paused) musicVideo.close();
+  const pausedChanged = S.paused !== st.paused;
   poll.gap = false; S = st;
+  paintPlaybackModes();
   sendMediaState();
   if (S.waveform || waveformTrack !== null) updateWaveform();
   paintSpeed();
@@ -2947,16 +3094,19 @@ async function pollState(force) {
   document.documentElement.classList.toggle("is-playing", !S.paused);
   if (!S.paused && typeof PV !== "undefined" && !PV.paused) PV.pause();
   visSync();
-  $("#bshuf").classList.toggle("on", !!S.shuffle); setAttr("#bshuf", "title", S.shuffle ? _t("Shuffle on") : _t("Shuffle off"));
   const slt = sleepLeft();
+  $("#bmore").classList.toggle("on", !!slt || (S.speed || 1) !== 1);
   $("#bsleep").classList.toggle("on", !!slt);
   setAttr("#bsleep", "title", slt || _t("Sleep: stop the music later"));
-  setHTML("#brep", S.repeat === "one" ? IC.rep1 : IC.rep); $("#brep").classList.toggle("on", S.repeat !== "off");
+  setHTML("#lyFav", S.favorite ? IC.heart : IC.heartO);
+  $("#lyFav").classList.toggle("on", !!S.favorite);
+  if (t) $("#lyFav").dataset.fav = t.id; else delete $("#lyFav").dataset.fav;
   setHTML("#bmute", S.volume <= 0 ? IC.mute : S.volume < 34 ? IC.vol0 : S.volume < 67 ? IC.vol1 : IC.vol);
   setSlider("#vol", Math.min(1, S.volume / 100));
   connPaint(S.remote);
   const sig = S.index + ":" + S.queue_len;
   if (sig !== lastQueueSig) { lastQueueSig = sig; renderRight(); drawList(); lyQueueRender(); }
+  else if (pausedChanged && !changed && !force) drawList();
   if (scanBusy || ++scanTick % 5 === 0) {
     const st = await api("/api/scan").catch(() => null);
     scanBusy = !!(st && st.running);
@@ -2992,7 +3142,7 @@ function tick() {
   const cur = S.paused || seeking ? pos.v : pos.v + (performance.now() - pos.at) * (S.speed || 1) / 1000;
   const d = S.duration || 0;
   if (!seeking) { setText("#tcur", fmt(cur)); setSlider("#seek", d ? Math.min(1, cur / d) : 0); }
-  setText("#tdur", fmt(d));
+  setText("#tdur", lyr.fs ? "−" + fmt(Math.max(0,d-cur)) : fmt(d));
   if (miniOn && !seeking) setSlider("#miniseek", d ? Math.min(1, cur / d) : 0);
   if (!S.paused) { pos.v = cur; pos.at = performance.now(); }
   updateLyrics();
@@ -3013,6 +3163,90 @@ dragSlider("#seek", f => { seeking = true; setSlider("#seek", f); setText("#tcur
   f => { const p = f * (S.duration || 0); pos.v = p; pos.at = performance.now(); seeking = false; api("/api/control/seek", { pos: p }); });
 let vol0 = 70;
 dragSlider("#vol", f => { setSlider("#vol", f); S.volume = f * 100; }, f => api("/api/control/volume", { value: Math.round(f * 100) }));
+function aboveControl(button) {
+  const b = button.getBoundingClientRect();
+  placeMenu(b.right - menuEl.offsetWidth, b.top - menuEl.offsetHeight - 10);
+}
+$("#bmore").onclick = e => {
+  e.stopPropagation();
+  const open = menuEl === $("#playOptions");
+  closeMenu();
+  if (open) return;
+  menuEl = $("#playOptions");
+  menuEl.hidden = false;
+  aboveControl(e.currentTarget);
+};
+function quickOutputs(devices, selected) {
+  const outputs = devices.filter(d => d.name !== "auto");
+  // PipeWire and PulseAudio often list the same physical sinks.
+  const sinks = outputs.filter(d => /^(pipewire|pulse)\//.test(d.name));
+  if (!sinks.length) return outputs;
+  const preferred = selected.startsWith("pulse/") ? "pulse/" : "pipewire/";
+  const primary = sinks.filter(d => d.name.startsWith(preferred));
+  const names = new Set(primary.map(d => d.description).filter(Boolean));
+  return outputs.filter(d => d.name === selected || primary.includes(d) ||
+    (sinks.includes(d) && !names.has(d.description)));
+}
+async function outputMenu() {
+  closeMenu();
+  const panel = document.createElement("div");
+  panel.className = "menu outputs";
+  menuEl = panel;
+  panel.textContent = _t("Audio output device");
+  document.body.appendChild(panel);
+  aboveControl($("#bmute"));
+  try {
+    const { devices, selected } = await api("/api/audio-devices");
+    if (menuEl !== panel) return;
+    const outputs = [{name: "auto", description: _t("Automatic")}, ...quickOutputs(devices, selected || "auto")];
+    for (const {name, description} of outputs) {
+      const button = document.createElement("button");
+      const label = (description || name).replace(/^.*?High Definition Audio Controller .*?\(HDMI\)/i, "HDMI");
+      button.textContent = /Audio Context Engine/i.test(label) && !/HDMI/i.test(label) ? _t("Built-in audio") : label;
+      button.title = description || name;
+      button.classList.toggle("on", selected === name);
+      button.onclick = async () => {
+        closeMenu();
+        try {
+          const s = await api("/api/settings", {audio_device: name}, "PUT");
+          if ($("#audioDevice")) $("#audioDevice").value = s.audio_device;
+          toast(s.audio_device === name ? button.textContent : _t("Automatic"));
+        } catch (e) { toast(e.message); }
+      };
+      panel.appendChild(button);
+    }
+    const more = document.createElement("button");
+    more.textContent = _t("Playback settings");
+    more.onclick = () => { closeMenu(); if (lyr.fs) lyFsClose(); go("settings", "play"); };
+    panel.appendChild(more);
+    aboveControl($("#bmute"));
+  } catch (e) {
+    if (menuEl === panel) closeMenu();
+    toast(e.message);
+  }
+}
+$("#boutput").onclick = e => { e.stopPropagation(); outputMenu(); };
+const muteButton = $("#bmute");
+let holdVolume, volumeHeld = false;
+muteButton.onpointerdown = e => {
+  if (e.button !== 0 || !e.isPrimary) return;
+  volumeHeld = false;
+  holdVolume = setTimeout(() => { volumeHeld = true; outputMenu(); }, 500);
+};
+muteButton.onpointerup = muteButton.onpointercancel = muteButton.onpointerleave = () => clearTimeout(holdVolume);
+muteButton.oncontextmenu = e => {
+  e.preventDefault();
+  e.stopPropagation();
+  clearTimeout(holdVolume);
+  if (!volumeHeld || e.pointerType !== "touch") outputMenu();
+  volumeHeld = true;
+};
+muteButton.addEventListener("click", e => {
+  if (volumeHeld && e.detail) {
+    e.stopImmediatePropagation();
+    volumeHeld = false;
+  }
+}, true);
 $("#bmute").onclick = () => { if (S.volume > 0) { vol0 = S.volume; api("/api/control/volume", { value: 0 }); } else api("/api/control/volume", { value: vol0 || 70 }); setTimeout(poll, 100); };
 $("#bplay").onclick = () => { musicVideo.close(); return api("/api/control/toggle", {}).then(() => poll()).catch(() => { if (curList) playIds(curList.ids, null); else playIds(T.map(t => t.id), 0, true); }); };
 const HOLD_STEP = 10;
@@ -3037,6 +3271,8 @@ holdSkip($("#bprev"), -1, () => api("/api/control/prev", {}).then(() => setTimeo
 $("#brep").onclick = () => api("/api/control/repeat", { mode: { off: "all", all: "one", one: "off" }[S.repeat] }).then(() => setTimeout(poll, 100));
 $("#bshuf").onclick = async () => {
   const r = await api("/api/shuffle", { on: !S.shuffle });
+  S.shuffle = r.shuffle;
+  paintPlaybackModes();
   const kind = { folder: _t("folders"), album: _t("albums"), playlist: _t("playlists"), artist: _t("artists"), genre: _t("genres"), favorites: _t("Liked songs"), songs: _t("songs"), search: _t("searches") }[(S.ctx || {}).type] || _t("this");
   toast(_t(r.shuffle ? "Shuffle on for {kind}" : "Shuffle off for {kind}", { kind })); setTimeout(() => { lastQueueSig = ""; poll(); }, 250);
 };
@@ -3156,6 +3392,7 @@ document.addEventListener("keydown", e => {
   if (document.querySelector(".modal-bg, dialog[open]")) return;
   if (e.key === "Escape" && lyr.fs) { lyFsClose(); return; }
   if (shortcutCode(e) === "Ctrl+KeyF") { e.preventDefault(); go("search"); $("#q").focus(); return; }
+  if (listKey(e)) { e.preventDefault(); return; }
   const action = Object.keys(shortcutActions).find(key => shortcuts[key] === shortcutCode(e));
   if (!action || (e.code === "Space" && e.target.closest("button, a"))) return;
   e.preventDefault();
@@ -3172,21 +3409,24 @@ function miniPaint() {
   setHTML("#minipp", S.paused ? IC.play : IC.pause);
 }
 async function miniSet(on) {
+  if (on && lyr.fs) lyFsClose();
+  const tall = on && styleMini();
   const native = windowsUI && window.pywebview?.api?.mini_action;
   if (native) {
-    try { if (!await native(on ? "enter" : "leave")) return; }
+    try { if (!await native(on ? (tall ? "tall" : "enter") : "leave")) return; }
     catch (error) { toast(error.message); return; }
     for (const area of document.querySelectorAll("#minicov, #mini .mtxt")) {
       area.classList.toggle("pywebview-drag-region", on);
     }
   }
   miniOn = on;
+  visSync();
   if (on) musicVideo.close();
   document.body.classList.toggle("mini-on", on);
-  miniSend(on ? { on: true, w: 380, h: 132 } : { on: false });
+  miniSend(on ? { on: true, w: tall ? 244 : 380, h: tall ? 344 : 132 } : { on: false });
   if (on) miniPaint();
 }
-$("#bminibar").onclick = () => miniSet(true);
+$("#bminibar").onclick = () => { closeMenu(); miniSet(true); };
 $("#miniexit").onclick = () => miniSet(false);
 $("#minimin").onclick = () => {
   if (windowsUI && window.pywebview?.api?.mini_action) {
@@ -3340,111 +3580,60 @@ const dlKey = j => `${j.id}:${j.name}`;
 const mmss = ms => ms ? fmt(ms / 1000) : "";
 async function vDownload() {
   curList = null; pageCtx = { type: "songs", name: _t("Download") };
-  const _svcSaved = window._dlSvcs || { superflac: true, tidal: false, youtube: false };
-  const _svcCk = `<span class="svc-ck"><svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg></span>`;
-  $("#view").innerHTML = `<div class="view dl"><div class="dhead"><h1>${_t("Download")}</h1><span class="dpill" id="dlSpot">Spotify…</span><button class="secbtn" id="dlOptsB">${_t("Options")}</button></div>
-    <div class="svc-toggles" id="dlSvcToggles">
-      <span class="svc-toggle${_svcSaved.superflac ? " act" : ""}" data-svc="superflac">${_svcCk} SuperFLAC <span class="svc-info">${_t("FLAC/MP3/AAC, no account needed")}</span></span>
-      <span class="svc-toggle${_svcSaved.tidal ? " act" : ""}" data-svc="tidal">${_svcCk} Tidal <span class="svc-info" id="dlTidalInfo">${_t("Hi-Res, needs account")}</span></span>
-      <span class="svc-toggle${_svcSaved.youtube ? " act" : ""}" data-svc="youtube">${_svcCk} YouTube <span class="svc-info">${_t("fallback, as is")}</span></span>
-    </div>
-    <div class="muted" style="margin:0 0 10px;font-size:12.5px">${_t("Toggle the services you want to use for downloading. SuperFLAC downloads from any link without needing a Tidal account.")}</div>
-    <div id="dlLogin"></div>
-    <form id="dlForm" class="dlform"><input id="dlUrl" placeholder="${_t("Link or song name…")}" autocomplete="off"><button class="bigget" id="dlGo">${_t("Search")}</button></form>
+  $("#view").innerHTML = `<div class="view dl"><div class="dhead"><h1>${_t("Download")}</h1><button class="secbtn" id="dlAccountsB">${_t("Accounts")}</button><button class="secbtn" id="dlOptsB">${_t("Options")}</button></div>
+    <form id="dlForm" class="dlform"><input id="dlUrl" aria-label="${_t("Song, artist or link")}" placeholder="${_t("Song, artist or link")}" autocomplete="off"><button class="bigget" id="dlGo">${_t("Search")}</button></form>
     <div id="dlMsg" class="muted"></div><div id="dlOpts" class="dlopts hide"></div><div id="dlRes"></div>
     <h2>${_t("Downloads")}</h2><div id="dlJobs"><div class="empty2">${_t("Loading…")}</div></div>
     <h2>${_t("Watched playlists")} <span class="muted" style="font-size:13px;font-weight:400">${_t("new songs download by themselves")}</span></h2><div id="dlWatch"><div class="empty2">${_t("Loading…")}</div></div></div>`;
   $("#dlForm").onsubmit = e => { e.preventDefault(); const v = $("#dlUrl").value.trim(); if (!v) return;
-    /^(https?:\/\/|spotify:)/i.test(v) || /^[\w.-]+\.(com|be|link|net|org)\//i.test(v) ? dlResolve(/^https?:|^spotify:/i.test(v) ? v : "https://" + v) : dlWhere(v); };
+    /^(https?:\/\/|spotify:)/i.test(v) || /^[\w.-]+\.(com|be|link|net|org)\//i.test(v) ? dlResolve(/^https?:|^spotify:/i.test(v) ? v : "https://" + v) : dlSearch(v); };
+  $("#dlAccountsB").onclick = () => go("settings", "accounts");
   $("#dlOptsB").onclick = () => { $("#dlOpts").classList.toggle("hide"); if (!$("#dlOpts").classList.contains("hide")) dlOpts(); };
   await loadPlaylists().catch(() => {});
+  if (!$("#dlForm")) return;
   if (DLSRC) dlShow();
   DLSIG = "";
-  try { DLST = await af("status"); } catch (e) { $("#dlMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-  if (!$("#dlOpts")) return;
-  dlStatus(); dlPoll(); dlWatch();
+  try { DLST = { config: await af("config") }; }
+  catch (e) { if ($("#dlMsg")) $("#dlMsg").textContent = _t("Could not load download settings."); }
+  if (!$("#dlForm")) return;
   if (!$("#dlOpts").classList.contains("hide")) dlOpts();
+  dlPoll(); dlWatch();
   if (DLWANT) {
     const u = DLWANT; DLWANT = "";
     if ($("#dlUrl")) { $("#dlUrl").value = u; dlResolve(u); }
   }
 }
-function _dlSvcState() {
-  const st = {};
-  document.querySelectorAll('#dlSvcToggles .svc-toggle').forEach(el => { st[el.dataset.svc] = el.classList.contains('act'); });
-  return st;
-}
-function dlStatus() {
-  if (!DLST) return;
-  const t = DLST.tidal, ok = t.logged_in && t.hires;
-  if ($("#dlSpot")) {
-    $("#dlSpot").className = "dpill " + (DLST.spotify.logged_in ? "on" : "off"); $("#dlSpot").textContent = DLST.spotify.logged_in ? _t("Spotify connected") : _t("Spotify signed out");
-  }
-  if ($("#dlTidalInfo")) {
-    $("#dlTidalInfo").textContent = ok ? _t("connected, Hi-Res") : _t("needs account");
-    const tidalToggle = document.querySelector('[data-svc="tidal"]');
-    if (tidalToggle) tidalToggle.style.opacity = ok || tidalToggle.classList.contains('act') ? '1' : '0.7';
-  }
-  if ($("#dlSvcToggles")) {
-    $("#dlSvcToggles").onclick = e => {
-      const el = e.target.closest(".svc-toggle"); if (!el) return;
-      el.classList.toggle("act");
-      const st = _dlSvcState();
-      window._dlSvcs = st; api("/api/settings", { dl_services: st }, "PUT").catch(() => {});
-      if (el.dataset.svc === "tidal" && el.classList.contains("act") && !ok) dlShowTidalLogin();
-    };
-  }
-  const tidalActive = _dlSvcState().tidal;
-  $("#dlLogin").innerHTML = tidalActive && !ok ? `<div class="dlcard"><b>${_t("Connect your Tidal account")}</b><div class="muted">${_t("1. “Open Tidal” and sign in. 2. It takes you to an “Oops” page: copy its full address and paste it here.")}</div>
-    <div class="dlform"><button class="secbtn" id="dlPk">${_t("Open Tidal")}</button><input id="dlPkU" placeholder="https://tidal.com/android/login/auth?code=…"><button class="secbtn" id="dlPkOk">${_t("Connect")}</button></div><div id="dlPkE" class="err"></div></div>` : "";
-  if (tidalActive && !ok && $("#dlPk")) {
-    $("#dlPk").onclick = async () => af("open-url", { url: (await af("tidal/pkce")).url });
-    $("#dlPkOk").onclick = async () => { try { await af("tidal/pkce", { url: $("#dlPkU").value.trim() }); DLST = await af("status"); dlStatus(); } catch (e) { $("#dlPkE").textContent = e.message; } };
-  }
-}
-function dlShowTidalLogin() {
-  if (!DLST) return;
-  const ok = DLST.tidal.logged_in && DLST.tidal.hires;
-  if (!ok) dlStatus();
-}
-const DLWHERE = [["superflac", "SuperFLAC"], ["spotify", "Spotify"], ["tidal", "Tidal"], ["youtube", "YouTube"]];
-function dlWhere(qs) {
-  const last = localStorage.getItem("dlWhere");
-  const svcs = _dlSvcState();
-  const opts = DLWHERE.filter(([k]) => k === "superflac" ? svcs.superflac : k === "tidal" ? svcs.tidal : k === "youtube" ? svcs.youtube : true);
-  if (opts.length === 0) opts.push(...DLWHERE);
-  $("#dlMsg").innerHTML = `<div class="dlcard"><b>${_t("Where should I search for “{q}”?", { q: esc(qs) })}</b><div class="dlwhere">${opts.map(([k, n]) =>
-    `<button class="${k === last ? "bigget" : "secbtn"}" data-where="${k}">${n}</button>`).join("")}</div></div>`;
-  $("#dlMsg").querySelectorAll("[data-where]").forEach(b => b.onclick = () => { localStorage.setItem("dlWhere", b.dataset.where); dlSearch(qs, b.dataset.where); });
-}
-async function dlSearch(qs, where) {
-  $("#dlMsg").textContent = _t("Searching {where}…", { where: DLWHERE.find(w => w[0] === where)[1] }); $("#dlGo").disabled = true;
+async function dlLookup(endpoint, body, pending) {
+  const form = $("#dlForm"), msg = $("#dlMsg"), go = $("#dlGo"), results = $("#dlRes");
+  if (!form || go.disabled) return;
+  go.disabled = true;
+  msg.textContent = _t(pending);
+  DLSRC = null;
+  results.innerHTML = "";
   try {
-    DLSRC = await af("search", { q: qs, where });
-    DLHAVE = new Set((await api("/api/dl/have", { tracks: DLSRC.tracks })).have);
-    $("#dlMsg").textContent = DLSRC.tracks.length ? "" : _t("Nothing came up."); DLSRC.tracks.length ? dlShow() : $("#dlRes").innerHTML = "";
-  } catch (e) { $("#dlMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-  $("#dlGo").disabled = false;
+    const source = await af(endpoint, body);
+    if (!form.isConnected) return;
+    const have = await api("/api/dl/have", { tracks: source.tracks });
+    if (!form.isConnected) return;
+    DLSRC = source;
+    DLHAVE = new Set(have.have);
+    msg.textContent = source.tracks.length ? "" : _t("Nothing came up.");
+    if (source.tracks.length) dlShow();
+  } catch (e) {
+    msg.textContent = _t(endpoint === "resolve" ? "Could not open the link. Try again." : "Music search failed. Try again.");
+  } finally {
+    go.disabled = false;
+  }
 }
-async function dlResolve(url) {
-  if (!url) return;
-  $("#dlMsg").textContent = _t("Reading the link…"); $("#dlGo").disabled = true;
-  try {
-    DLSRC = await af("resolve", { url });
-    DLHAVE = new Set((await api("/api/dl/have", { tracks: DLSRC.tracks })).have);
-    $("#dlMsg").textContent = ""; dlShow();
-  } catch (e) { $("#dlMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-  $("#dlGo").disabled = false;
-}
+const dlSearch = q => dlLookup("search", { q, where: "auto" }, "Searching…");
+const dlResolve = url => dlLookup("resolve", { url }, "Reading the link…");
 function dlShow() {
   const s = DLSRC, kinds = { playlist: "Playlist", album: _t("Album"), track: _t("Song"), search: _t("Results") }, srch = s.kind === "search";
   const have = s.tracks.filter(t => DLHAVE.has(t.id)).length;
-  const fmtSel = DLST ? DLST.config.format || "flac" : "flac";
-  $("#dlRes").innerHTML = `<div class="dlcard"><div class="dlsrc">${s.cover ? `<img src="${esc(s.cover)}">` : ""}<div><div class="kind">${kinds[s.kind] || ""}${s.origin ? ` · ${srch ? _t("on") + " " : _t("from") + " "}${esc(s.origin)}` : ""}</div><h2>${esc(srch ? `«${s.name}»` : s.name)}</h2>
+  $("#dlRes").innerHTML = `<div class="dlcard"><div class="dlsrc">${s.cover ? `<img src="${esc(s.cover)}">` : ""}<div><div class="kind">${kinds[s.kind] || ""}</div><h2>${esc(srch ? `«${s.name}»` : s.name)}</h2>
       <div class="muted">${_t("{n} songs", { n: s.tracks.length })}${have ? ` · <b>${_t("{n} you already have", { n: have })}</b> ${_t("(skipped)")}` : ""}</div>
-      ${s.api_error ? `<div class="warn">${esc(s.api_error)}; ${_t("only the first {n} are shown.", { n: s.tracks.length })}</div>` : s.maybe_truncated ? `<div class="warn">${_t("Without a Spotify session only the first 100 show up. Connect it in Options for the full list.")}</div>` : ""}</div></div>
+      ${s.api_error || s.maybe_truncated ? `<div class="warn">${_t("Only part of this list could be loaded.")}</div>` : ""}</div></div>
     <div class="dlbar"><label><input type="checkbox" id="dlAll"> ${_t("All")}</label><label><input type="checkbox" id="dlHide" ${localStorage.getItem("dlHide") === "1" ? "checked" : ""}> ${_t("Hide the ones I have")}</label>
-      <select id="dlFmt" title="${_t("Format")}">${[["flac", _t("FLAC (as is, lossless)")], ["mp3", "MP3 320"], ["m4a", "AAC 256 (.m4a)"], ["opus", "Opus 192"]].map(([v, n]) => `<option value="${v}" ${v === fmtSel ? "selected" : ""}>${n}</option>`).join("")}</select>
       <button class="bigget" id="dlDo">${_t("Download")}</button></div>
     <div class="dlbar dldest"><span class="muted">${_t("Save to")}</span><input type="text" id="dlDest" placeholder="${esc(dlDefDest())}" title="${_t("Empty = the usual folder (Options)")}"><button class="secbtn" id="dlDestB">${_t("Choose…")}</button>${srch ? `<span class="muted">${_t("Tick the ones you want")}</span>` : ""}</div>
     <div class="dlbar dldest"><span class="muted">${_t("When done, add to")}</span><select id="dlPl" title="${_t("Downloaded songs are added to this playlist automatically")}">${dlPlOptions()}</select><span class="muted" style="font-size:12.5px">${_t("They are added when the download finishes.")}</span></div>
@@ -3469,30 +3658,24 @@ function dlShow() {
     }
     localStorage.setItem("afDlPl", plSel.value);
   };
-  $("#dlFmt").onchange = async () => { DLST.config = await af("config", { format: $("#dlFmt").value }, "PUT"); toast(_t("Format saved")); };
   $("#dlDestB").onclick = () => { window._pickTarget = p => { if (p) $("#dlDest").value = p; };
-    if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.picker) webkit.messageHandlers.picker.postMessage($("#dlDest").value || DLST.config.download_dir);
-    else { const p = prompt(_t("Save to folder:"), $("#dlDest").value || DLST.config.download_dir); window._pickTarget = null; if (p) $("#dlDest").value = p; } };
+    if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.picker) webkit.messageHandlers.picker.postMessage($("#dlDest").value || dlDefDest());
+    else { const p = prompt(_t("Save to folder:"), $("#dlDest").value || dlDefDest()); window._pickTarget = null; if (p) $("#dlDest").value = p; } };
   $("#dlDo").onclick = async () => {
     const ids = [...list.querySelectorAll("input:checked")].map(c => c.dataset.id), folder = $("#dlDest").value.trim() || null;
     const pid = plSel && plSel.value && plSel.value !== "__new" ? +plSel.value : 0;
-    const svcs = _dlSvcState();
-    let src = DLSRC;
-    if (svcs.superflac && src) {
-      const sfQ = window._sfQuality || "FLAC";
-      src = {...src, tracks: src.tracks.map(t => {
-        if (t.via === "superflac") return t;
-        if (t.via === "url" && !svcs.youtube) return {...t, via: "superflac", music_url: t.url || t.link, sf_quality: sfQ, resource_kind: "track"};
-        if (t.via === "url") return t;
-        return {...t, via: "superflac", music_url: t.link || `https://open.spotify.com/track/${t.id}`, sf_quality: sfQ, resource_kind: t.resource_kind || "track"};
-      })};
-    }
-    try { const r = await af("download", { source: src, track_ids: ids, folder }); DLSEEN[`${r.id}:${r.name}`] = 1;
+    const button = $("#dlDo"), result = $("#dlRes");
+    button.disabled = true;
+    try { const r = await af("download", { source: s, track_ids: ids, folder, automatic: true }); DLSEEN[`${r.id}:${r.name}`] = 1;
       if (pid) { DLPLAN[`${r.id}:${r.name}`] = pid; dlPlSave(); }
       const pn = pid ? (PLAYLISTS.find(p => p.id === pid) || {}).name : "";
       toast(_t("{n} songs added to the download queue", { n: ids.length }) + (pn ? " · " + _t("they’ll go to “{name}”", { name: pn }) : ""));
-      DLSRC = null; $("#dlRes").innerHTML = ""; $("#dlUrl").value = ""; DLSIG = ""; dlPoll(); }
-    catch (e) { toast(e.message); }
+      if (result.isConnected && DLSRC === s) {
+        DLSRC = null; result.innerHTML = ""; $("#dlUrl").value = "";
+      }
+      DLSIG = ""; dlPoll(); }
+    catch (e) { toast(_t("Could not queue downloads.")); }
+    finally { button.disabled = false; }
   };
 }
 function dlDefDest() {
@@ -3501,38 +3684,94 @@ function dlDefDest() {
 }
 function dlOpts() {
   const c = DLST?.config;
-  if (!c) {
-    $("#dlOpts").textContent = _t("Loading…");
-    return;
-  }
-  $("#dlOpts").innerHTML = `<div class="dlcard set"><b>${_t("Download options")}</b>
-    <label>${_t("Download folder")}<span class="dlform"><input type="text" id="oDir" value="${esc(c.download_dir)}"><button class="secbtn" id="oPick">${_t("Choose…")}</button></span></label>
-    <label>${_t("Lyrics folder")}<span class="dlform"><input type="text" id="oLyrDir" value="${esc(c.lyrics_dir || "")}" placeholder="${_t("Empty = Letras/ inside the music folder")}"><button class="secbtn" id="oLyrPick">${_t("Choose…")}</button></span></label>
-    <label>${_t("Tidal quality")}<select id="oQ"><option value="LOSSLESS">FLAC 16-bit / 44.1 kHz (CD)</option><option value="HI_RES_LOSSLESS">${_t("FLAC Hi-Res up to 24-bit / 192 kHz")}</option></select></label>
-    <label>${_t("SuperFLAC quality")}<select id="oSfQ"><option value="FLAC">${_t("FLAC (CD quality max, 16-bit / 44.1 kHz)")}</option><option value="MP3_320">MP3 320 kbps</option><option value="AAC_256">AAC 256 kbps</option><option value="MP3_128">MP3 128 kbps</option></select></label>
+  if (!c) return;
+  $("#dlOpts").innerHTML = window.downloadQualityForm(_t, c);
+  $("#dlQualityForm").onsubmit = async e => {
+    e.preventDefault();
+    const button = e.currentTarget.querySelector("button");
+    button.disabled = true;
+    try {
+      DLST.config = await af("config", Object.fromEntries(new FormData(e.currentTarget)), "PUT");
+      toast(_t("Saved"));
+    } catch (e) { toast(_t("Could not save download settings.")); }
+    finally { button.disabled = false; }
+  };
+}
+
+async function downloadFileSettings() {
+  const box = $("#downloadFileSettings");
+  if (!box) return;
+  try {
+    const c = await af("config");
+    if (!box.isConnected) return;
+    box.innerHTML = `<form class="dlcard set"><b>${_t("Downloaded files")}</b>
+    <label>${_t("Download folder")}<span class="dlform"><input type="text" id="oDir" value="${esc(c.download_dir)}"><button type="button" class="secbtn" id="oPick">${_t("Choose…")}</button></span></label>
+    <label>${_t("Lyrics folder")}<span class="dlform"><input type="text" id="oLyrDir" value="${esc(c.lyrics_dir || "")}" placeholder="${_t("Empty = Letras/ inside the music folder")}"><button type="button" class="secbtn" id="oLyrPick">${_t("Choose…")}</button></span></label>
     <label>${_t("File name")}<input type="text" id="oName" value="${esc(c.filename)}"></label>
     <label class="ck"><input type="checkbox" id="oSub" ${c.subfolder ? "checked" : ""}> ${_t("Separate folder per playlist or album")}</label>
     <label class="ck"><input type="checkbox" id="oLyr" ${c.lyrics ? "checked" : ""}> ${_t("Lyrics (synced if available)")}</label>
-    <label class="ck"><input type="checkbox" id="oYt" ${c.youtube_fallback ? "checked" : ""}> ${_t("If it's not on Tidal, download the official YouTube audio")}</label>
-    <button class="btn" id="oSave">${_t("Save")}</button>
-    <b style="margin-top:8px">${_t("Accounts")}</b>
-    <div>${DLST.tidal.logged_in ? `Tidal: ${esc(DLST.tidal.user || _t("connected"))} <button class="secbtn" id="oTout">${_t("Sign out")}</button>` : "Tidal: " + _t("not connected")}</div>
-    <label>Spotify ${_t("(Client ID of your developer.spotify.com app; full lists and ISRC)")}<span class="dlform"><input type="text" id="oCid" value="${esc(c.spotify_client_id || "")}">
-      <button class="secbtn" id="oSp">${DLST.spotify.logged_in ? _t("Reconnect") : _t("Connect")}</button>${DLST.spotify.logged_in ? `<button class="secbtn" id="oSpOut">${_t("Disconnect")}</button>` : ""}</span></label></div>`;
-  $("#oQ").value = c.quality;
-  $("#oSfQ").value = window._sfQuality || "FLAC";
-  $("#oPick").onclick = () => { window._pickTarget = p => { if (p) $("#oDir").value = p; };
-    if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.picker) webkit.messageHandlers.picker.postMessage($("#oDir").value);
-    else { const p = prompt(_t("Download folder:"), $("#oDir").value); window._pickTarget = null; if (p) $("#oDir").value = p; } };
-  $("#oLyrPick").onclick = () => { window._pickTarget = p => { if (p) $("#oLyrDir").value = p; };
-    if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.picker) webkit.messageHandlers.picker.postMessage($("#oLyrDir").value || $("#oDir").value);
-    else { const p = prompt(_t("Lyrics folder:"), $("#oLyrDir").value); window._pickTarget = null; if (p) $("#oLyrDir").value = p; } };
-  $("#oSave").onclick = async () => { window._sfQuality = $("#oSfQ").value; api("/api/settings", { sf_quality: $("#oSfQ").value }, "PUT").catch(() => {}); DLST.config = await af("config", { download_dir: $("#oDir").value.trim(), lyrics_dir: $("#oLyrDir").value.trim(), quality: $("#oQ").value, filename: $("#oName").value,
-    subfolder: $("#oSub").checked, lyrics: $("#oLyr").checked, youtube_fallback: $("#oYt").checked, spotify_client_id: $("#oCid").value.trim() }, "PUT"); toast(_t("Saved")); };
-  if ($("#oTout")) $("#oTout").onclick = async () => { await af("tidal/logout", {}); DLST = await af("status"); dlStatus(); dlOpts(); };
-  $("#oSp").onclick = async () => { try { await af("config", { spotify_client_id: $("#oCid").value.trim() }, "PUT"); await af("open-url", { url: (await af("spotify/login", {})).url }); toast(_t("Finish connecting in the browser")); } catch (e) { toast(e.message); } };
-  if ($("#oSpOut")) $("#oSpOut").onclick = async () => { await af("spotify/logout", {}); DLST = await af("status"); dlStatus(); dlOpts(); };
+    <button class="btn" type="submit">${_t("Save")}</button></form>`;
+    $("#oPick").onclick = () => { window._pickTarget = p => { if (p) $("#oDir").value = p; };
+      if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.picker) webkit.messageHandlers.picker.postMessage($("#oDir").value);
+      else { const p = prompt(_t("Download folder:"), $("#oDir").value); window._pickTarget = null; if (p) $("#oDir").value = p; } };
+    $("#oLyrPick").onclick = () => { window._pickTarget = p => { if (p) $("#oLyrDir").value = p; };
+      if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.picker) webkit.messageHandlers.picker.postMessage($("#oLyrDir").value || $("#oDir").value);
+      else { const p = prompt(_t("Lyrics folder:"), $("#oLyrDir").value); window._pickTarget = null; if (p) $("#oLyrDir").value = p; } };
+    box.querySelector("form").onsubmit = async e => {
+      e.preventDefault();
+      try {
+        await af("config", { download_dir: $("#oDir").value.trim(), lyrics_dir: $("#oLyrDir").value.trim(),
+          filename: $("#oName").value, subfolder: $("#oSub").checked, lyrics: $("#oLyr").checked }, "PUT");
+        toast(_t("Saved"));
+      } catch (e) { toast(_t("Could not save download settings.")); }
+    };
+  } catch (e) { box.textContent = _t("Could not load download settings."); }
 }
+
+async function downloadAccounts() {
+  const box = $("#downloadAccounts");
+  if (!box) return;
+  try {
+    const { tidal, spotify, config } = await af("status");
+    if (!box.isConnected) return;
+    box.innerHTML = `<div class="dlcard set"><b>${_t("Download accounts")}</b>
+      ${tidal.logged_in ? `<div>Tidal · ${_t("connected")} <button class="secbtn" id="oTout">${_t("Sign out")}</button></div>
+        <label class="ck"><input type="checkbox" id="dlAccountEnabled"${config.tidal_enabled !== false ? " checked" : ""}> ${_t("Use Tidal for downloads")}</label>` :
+        `<div><b>${_t("Connect your Tidal account")}</b><div class="muted">${_t("1. “Open Tidal” and sign in. 2. It takes you to an “Oops” page: copy its full address and paste it here.")}</div>
+        <div class="dlform"><button class="secbtn" id="dlPk">${_t("Open Tidal")}</button><input id="dlPkU" aria-label="${_t("Sign-in address")}" placeholder="https://tidal.com/android/login/auth?code=…"><button class="secbtn" id="dlPkOk">${_t("Connect")}</button></div></div>`}
+      <label>Spotify ${_t("(Client ID of your developer.spotify.com app; full lists and ISRC)")}<span class="dlform"><input type="text" id="oCid" value="${esc(config.spotify_client_id || "")}">
+      <button class="secbtn" id="oSp">${spotify.logged_in ? _t("Reconnect") : _t("Connect")}</button>${spotify.logged_in ? `<button class="secbtn" id="oSpOut">${_t("Disconnect")}</button>` : ""}</span></label>
+      </div>`;
+    const bind = (id, run) => {
+      const button = box.querySelector(id);
+      if (button) button.onclick = async () => {
+        button.disabled = true;
+        try { await run(); } catch (e) { toast(e.message); }
+        finally { button.disabled = false; }
+      };
+    };
+    bind("#dlPk", async () => af("open-url", { url: (await af("tidal/pkce")).url }));
+    bind("#dlPkOk", async () => {
+      await af("tidal/pkce", { url: $("#dlPkU").value.trim() });
+      downloadAccounts();
+    });
+    bind("#oTout", async () => { await af("tidal/logout", {}); downloadAccounts(); remoteBox(); });
+    const enabled = box.querySelector("#dlAccountEnabled");
+    if (enabled) enabled.onchange = async () => {
+      enabled.disabled = true;
+      try { await af("config", { tidal_enabled: enabled.checked }, "PUT"); }
+      catch (e) { enabled.checked = !enabled.checked; toast(_t("Could not save download settings.")); }
+      finally { enabled.disabled = false; }
+    };
+    bind("#oSp", async () => {
+      await af("config", { spotify_client_id: $("#oCid").value.trim() }, "PUT");
+      await af("open-url", { url: (await af("spotify/login", {})).url });
+      toast(_t("Finish connecting in the browser"));
+    });
+    bind("#oSpOut", async () => { await af("spotify/logout", {}); downloadAccounts(); remoteBox(); });
+  } catch (e) { box.textContent = _t("Could not load download settings."); }
+}
+
 async function dlPoll() {
   clearTimeout(DLT);
   let js; try { js = await af("jobs"); } catch { js = null; }
@@ -3582,18 +3821,31 @@ function dlJobs() {
   if (!DLJOBS.length) { box.innerHTML = `<div class="empty2">${_t("No downloads yet.")}</div>`; return; }
   const open = new Set([...box.querySelectorAll("details[open]")].map(d => d.dataset.k));
   box.innerHTML = DLJOBS.map(j => {
-    const c = j.counts, n = k => c[k] || 0, yt = n("listo (YouTube)");
-    const ok = n("listo") + yt + n("listo (web)"), had = n("ya estaba"), rep = n("repetida"), miss = n("no está en Tidal"), err = n("error"), cov = n("cover (buscar original)");
-    const left = j.total - ok - had - rep - miss - err - cov - n("cancelada") - n("la borraste") - n("artista bloqueado") - n("cover cambiado por la original");
-    const parts = [`<b>${ok}</b> ${_t("downloaded")}${yt ? ` (${_t("{n} from YouTube", { n: yt })})` : ""}`, had && _t("{n} already there", { n: had }), rep && _t("{n} duplicates", { n: rep }), miss && `<span class="err">${_t("{n} not found", { n: miss })}</span>`,
+    const c = j.counts, n = k => c[k] || 0;
+    const ok = n("listo") + n("listo (YouTube)") + n("listo (web)") + n("listo (SuperFLAC)"), had = n("ya estaba"), rep = n("repetida"), miss = n("no está en Tidal") + n("not_found"), err = n("error"), cov = n("cover (buscar original)");
+    const unavailable = n("source_unavailable"), skipped = n("fallback_disabled"), deleted = n("la borraste");
+    const left = j.total - ok - had - rep - miss - err - cov - unavailable - skipped - n("cancelada") - deleted - n("artista bloqueado") - n("cover cambiado por la original");
+    const parts = [`<b>${ok}</b> ${_t("downloaded")}`, had && _t("{n} already there", { n: had }), rep && _t("{n} duplicates", { n: rep }), miss && `<span class="err">${_t("{n} not found", { n: miss })}</span>`,
+      unavailable && `<span class="err">${_t("{n} with source unavailable", { n: unavailable })}</span>`,
+      skipped && `<span class="err">${_t("{n} skipped without fallback", { n: skipped })}</span>`,
+      deleted && _t("{n} previously deleted", { n: deleted }),
       err && `<span class="err">${_t("{n} with errors", { n: err })}</span>`, !j.done && _t("{n} to do", { n: Math.max(0, left) })].filter(Boolean).join(" · ");
     const k = dlKey(j), ids = DLIDS[k];
+    const statusLabel = it => {
+      if (/^listo/.test(it.status)) {
+        const { codec, bit_depth, sample_rate } = it.info || {};
+        return [stLabel("listo"), codec, bit_depth && sample_rate ? `${bit_depth} bit / ${sample_rate / 1000} kHz` : ""].filter(Boolean).join(" · ");
+      }
+      const label = { source_unavailable: "Source temporarily unavailable", fallback_disabled: "Skipped without fallback",
+        not_found: "Not found", "no está en Tidal": "Not found", "la borraste": "Previously deleted" }[it.status];
+      return label ? _t(label) : stLabel(it.status);
+    };
     return `<div class="dlcard job"><div class="jh">${j.cover ? `<img src="${esc(j.cover)}">` : ""}<div class="jt"><b>${esc(j.name)}</b><div class="muted">${j.done ? _t("Done") + " · " : j.status ? esc(stLabel(j.status)) + "… " : ""}${parts} (${_t("of")} ${j.total})</div></div>
       ${j.done && (ids ? ids.length : ok + had) ? `<button class="fab" data-dlplay="${esc(k)}" title="${_t("Listen")}">${IC.play}</button>` : ""}
       ${j.done ? `<button class="secbtn" data-dlpl="${esc(k)}">${_t("Add to playlist…")}</button>` : ""}
       ${j.folder ? `<button class="secbtn" data-dlopen="${esc(j.folder)}">${_t("Folder")}</button>` : ""}${j.done ? "" : `<button class="secbtn" data-dlcancel="${j.id}">${_t("Cancel")}</button>`}</div>
       <div class="recprog"><i style="--p:${Math.round((j.total - Math.max(0, left)) / j.total * 100)}%"></i></div>
-      ${j.items.length ? `<details data-k="${esc(k)}"${open.has(k) ? " open" : ""}><summary>${_t("Show songs")}</summary>${j.items.map(it => `<div class="ji"><span class="n">${it.n}</span><span class="tt"><b>${esc(it.spotify.title)}</b><i>${esc(it.spotify.artists.join(", "))}${it.error ? ` · <span class="err">${esc(it.error)}</span>` : ""}</i></span><span class="st ${/listo/.test(it.status) ? "ok" : /error|no está/.test(it.status) ? "bad" : ""}">${esc(stLabel(it.status))}${it.status === "descargando" ? ` ${Math.round((it.progress || 0) * 100)}%` : ""}</span></div>`).join("")}</details>` : ""}</div>`;
+      ${j.items.length ? `<details data-k="${esc(k)}"${open.has(k) ? " open" : ""}><summary>${_t("Show songs")}</summary>${j.items.map(it => `<div class="ji"><span class="n">${it.n}</span><span class="tt"><b>${esc(it.spotify.title)}</b><i>${esc(it.spotify.artists.join(", "))}${it.error ? ` · <span class="err">${_t("Could not download this song.")}</span>` : ""}</i></span><span class="st ${/listo/.test(it.status) ? "ok" : /error|no está|not_found|fallback_disabled|source_unavailable/.test(it.status) ? "bad" : ""}">${esc(statusLabel(it))}${it.status === "descargando" ? ` ${Math.round((it.progress || 0) * 100)}%` : ""}</span></div>`).join("")}</details>` : ""}</div>`;
   }).join("");
   box.onclick = async e => {
     const p = e.target.closest("[data-dlplay]");
@@ -3634,11 +3886,12 @@ function cardRec(a) {
 }
 const PVI = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', PVP = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
 function recRow(t) {
+  if (hiddenRecs.has(+t.id)) return "";
   const k = recKey("track", t.id);
   return `<div class="recrow">${t.cover ? `<img loading="lazy" src="${esc(t.cover)}">` : `<div class="ph" style="width:48px;height:48px;border-radius:6px">${IC.note}</div>`}
     <div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}${t.album ? " · " + esc(t.album) : ""}</div>
       ${t.because ? `<div class="because">${_t("Because you listen to {name}", { name: esc(t.because) })}</div>` : ""}${recStatusHtml(k)}</div>
-    <div class="acts"><button class="pvbtn" data-pv="${t.id}" title="${_t("Listen 30 s")}">${PVI}</button><button class="getbtn" data-recget="${k}" data-title="${esc(t.title)}">${_t("Download")}</button></div></div>`;
+    <div class="acts"><button class="ibtn" data-hide-rec="${t.id}" title="${_t("Hide from recommendations")}">×</button><button class="pvbtn" data-pv="${t.id}" title="${_t("Listen 30 s")}">${PVI}</button><button class="getbtn" data-recget="${k}" data-title="${esc(t.title)}">${_t("Download")}</button></div></div>`;
 }
 function waitRecs(done) {
   if (waitRecs.t) return;
@@ -3668,14 +3921,14 @@ async function vDiscover() {
 }
 async function vRecAlbum(id) {
   curList = null;
-  $("#view").innerHTML = `<div class="view"><div class="empty2">${_t("Loading…")}</div></div>`;
+  $("#view").innerHTML = skeleton();
   const a = await api("/api/recs/album/" + id).catch(() => null);
   if (!location.hash.startsWith("#recalbum")) return;
   if (!a) { $("#view").innerHTML = `<div class="view"><div class="empty2">${_t("Couldn't load this album.")}</div></div>`; return; }
   const k = recKey("album", a.id), rec = ((await api("/api/recs").catch(() => ({}))).albums || []).find(x => x.id === a.id);
   const dur = a.tracks.reduce((s, t) => s + (t.duration || 0), 0);
   $("#view").innerHTML = `<div class="view"><div class="hero"><img src="${esc(a.cover)}"><div><div class="kind">${_t("Recommended album")}</div><h1>${esc(a.title)}</h1>
-      <div class="meta">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${_t("{n} songs", { n: a.tracks.length })} · ${durTxt(dur)}${a.genres.length ? " · " + esc(a.genres.join(", ")) : ""}</div>
+      <div class="meta">${esc(a.artist)}${a.year ? " · " + releaseLabel(a.date || a.year) : ""} · ${_t("{n} songs", { n: a.tracks.length })} · ${durTxt(dur)}${a.genres.length ? " · " + esc(a.genres.join(", ")) : ""}</div>
       ${rec ? `<div class="because" style="color:var(--accent);margin-top:6px">${_t("Because you listen to {name}", { name: esc(rec.because) })}</div>` : ""}</div></div>
     <div class="pacts"><button class="bigget" data-recget="${k}" data-title="${esc(a.title)}">${_t("Download")}</button><div style="min-width:200px">${recStatusHtml(k)}</div></div>
     <h2>${_t("Songs")} <span class="muted" style="font-size:13px">· ${_t("press Play to hear 30 s")}</span></h2>
@@ -4392,7 +4645,7 @@ async function loadNewRel(box) {
 function cardNewRel(x) {
   const cov = x.cover ? `<img loading="lazy" src="${esc(x.cover)}">` : `<div class="ph">${IC.note}</div>`;
   return `<div class="card"><div class="nrart">${cov}<span class="rbadge">${esc(x.type || _t("New"))}</span></div>
-    <div class="t">${esc(x.title)}</div><div class="s">${esc(x.artist)}${x.date ? " · " + esc(x.date) : ""}</div>
+    <div class="t">${esc(x.title)}</div><div class="s">${esc(x.artist)}${x.date ? " · " + (new Date(x.date) > new Date() ? releaseLabel(x.date) : esc(x.date)) : ""}</div>
     ${x.url ? `<button class="getbtn" style="margin-top:6px" data-nrget="${esc(x.url)}">${_t("Download")}</button>` : ""}</div>`;
 }
 
@@ -4403,7 +4656,8 @@ async function editTags(id) {
   const f = (k, lab) => `<label>${lab}<input type="text" data-tk="${k}" value="${esc(tg[k] ?? "")}"></label>`;
   const m = modal(`<h3>${_t("Tags of “{name}”", { name: esc(t.title || tg.title || "") })}</h3>
     <div class="tags2">${f("title", _t("Title"))}${f("artist", _t("Artist"))}${f("album", _t("Album"))}${f("albumartist", _t("Album artist"))}
-      <div class="two">${f("year", _t("Year"))}${f("genre", _t("Genre"))}</div><div class="two">${f("track", _t("Track"))}${f("disc", _t("Disc"))}</div></div>
+      <div class="two">${f("date", _t("Release date"))}${f("genre", _t("Genre"))}</div><div class="two">${f("track", _t("Track"))}${f("disc", _t("Disc"))}</div>
+      ${f("composer", _t("Composer"))}${f("copyright", _t("Copyright"))}${f("isrc", "ISRC")}</div>
     <div class="row2"><button class="secbtn" id="tgcover">${_t("Change cover…")}</button><button class="secbtn" id="tgno">${_t("Cancel")}</button><button class="bigbtn" style="margin:0;padding:8px 18px" id="tgok">${_t("Save")}</button></div>
     <div class="muted" style="font-size:12px">${_t("Written into the file; a copy is saved first in ~/backups-cachy/audioforge-tags.")}</div>
     <input type="file" id="tgfile" accept="image/*" style="display:none">`);
@@ -4425,7 +4679,7 @@ async function editTags(id) {
   };
   m.querySelector("#tgok").onclick = async () => {
     const body = {};
-    m.querySelectorAll("[data-tk]").forEach(i => { const k = i.dataset.tk; body[k] = /^(track|disc)$/.test(k) ? (+i.value.trim() || 0) : i.value.trim(); });
+    m.querySelectorAll("[data-tk]").forEach(i => { const k = i.dataset.tk; if (i.value === i.defaultValue) return; body[k] = /^(track|disc)$/.test(k) ? (+i.value.trim() || 0) : i.value.trim(); });
     try { await api("/api/tags/" + id, body, "PUT"); m.remove(); toast(_t("Tags saved")); await loadLibrary(true); }
     catch (e) { toast(_t("Couldn't save: ") + e.message); }
   };
@@ -4491,7 +4745,7 @@ function watchedRow(w) {
   const last = w.last ? new Date(w.last * 1000).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : _t("not checked yet");
   return `<div class="dlcard" style="margin:6px 0"><div class="jh"><div class="jt"><b>${esc(w.name || w.url)}</b>
     <div class="muted">${w.new ? `<b>${_t("{n} new", { n: w.new })}</b> · ` : ""}${_t("last check:")} ${esc(last)}${w.folder ? " · " + esc(w.folder) : ""}</div>
-    <div class="muted" style="font-size:11.5px;overflow-wrap:anywhere">${esc(w.url)}</div></div>
+    </div>
     <button class="secbtn" data-wdel="${esc(w.url)}">${_t("Remove")}</button></div></div>`;
 }
 async function dlWatch() {
@@ -4500,12 +4754,12 @@ async function dlWatch() {
   try { r = await af("watched"); } catch (e) { err = e.message; }
   if (!$("#dlWatch")) return;
   const L = (r && r.list) || [];
-  box.innerHTML = (err ? `<div class="err" style="font-size:12.5px">${_t("Couldn't check the watched playlists: ")}${esc(err)}</div>` : "") +
-    (L.length ? L.map(watchedRow).join("") : `<div class="empty2">${_t("None. Paste a Spotify or Tidal playlist link below and new songs will download by themselves.")}</div>`) +
+  box.innerHTML = (err ? `<div class="err" style="font-size:12.5px">${_t("Could not check watched playlists.")}</div>` : "") +
+    (L.length ? L.map(watchedRow).join("") : `<div class="empty2">${_t("Paste a playlist link to download songs as they are added.")}</div>`) +
     `<div class="dlform" style="flex-wrap:wrap"><input id="dwUrl" placeholder="${_t("Link of the playlist you want to watch…")}" style="min-width:220px">
       <input id="dwName" placeholder="${_t("Name (optional)")}" style="max-width:200px"><button class="secbtn" id="dwAdd">${_t("Watch")}</button>
       <button class="secbtn" id="dwCheck"${r && r.running ? " disabled" : ""}>${r && r.running ? _t("Checking…") : _t("Check now")}</button></div>
-    ${r && r.error ? `<div class="err" style="font-size:12.5px">${esc(r.error)}</div>` : ""}
+    ${r && r.error ? `<div class="err" style="font-size:12.5px">${_t("Could not check watched playlists.")}</div>` : ""}
     ${r && r.last ? `<div class="muted" style="font-size:12px">${_t("Last check:")} ${esc(new Date(r.last * 1000).toLocaleString(LOCALE))}</div>` : ""}`;
   box.querySelectorAll("[data-wdel]").forEach(b => b.onclick = async () => {
     b.disabled = true;
@@ -4563,7 +4817,7 @@ function trackRowHeight(style) {
   if (!fontMeasurement) return minimum;
   const body = getComputedStyle(document.body);
   fontMeasurement.font = body.fontSize + " " + body.fontFamily;
-  const metrics = fontMeasurement.measureText("AgÉgj 音");
+  const metrics = fontMeasurement.measureText("Ag\u00c9gj 音");
   const line = Math.ceil(Math.max(parseFloat(body.lineHeight) || 0,
     (metrics.fontBoundingBoxAscent || 0) + (metrics.fontBoundingBoxDescent || 0)));
   style.setProperty("--ui-line-height", line + "px");
@@ -4576,6 +4830,11 @@ function applyLook() {
   h.classList.toggle("look-vinyl", !!LOOK.vinyl); h.classList.toggle("look-dense", !!LOOK.dense);
   h.classList.toggle("look-square", LOOK.corners === "square"); h.classList.toggle("look-soft", LOOK.corners === "soft");
   const light = LOOK.mode === "light" || (LOOK.mode === "system" && (typeof SYS.dark === "boolean" ? !SYS.dark : mqLight.matches));
+  const palette = light ? LOOK.paletteLight : LOOK.paletteDark;
+  const theme = palette === "omarchy" ? SYS.omarchy : palette === "desktop" ? {background:SYS.window, foreground:SYS.text,accent:SYS.accent} : null;
+  for (const [key, value] of [["--bg",theme?.background],["--panel",theme?.background],["--text",theme?.foreground]]) {
+    if (value) st.setProperty(key,value); else st.removeProperty(key);
+  }
   if (light !== h.classList.contains("light")) { h.classList.toggle("light", light); visGrad = null; }
   h.classList.toggle("look-bartint", LOOK.bartint !== false);
   if (typeof visPlace === "function") visPlace();
@@ -4593,13 +4852,17 @@ function applyLook() {
       drawList();
     }
   }
-  if (LOOK.accent === "system" && /^#[0-9a-f]{6}$/i.test(SYS.accent || "")) { st.setProperty("--accent", hexMix(SYS.accent, light ? "#000000" : "#ffffff", light ? .12 : .22)); st.setProperty("--accent2", SYS.accent); }
+  if (theme?.accent || ACCENTS[palette]) {
+    st.setProperty("--accent", theme?.accent || ACCENTS[palette][0]);
+    st.setProperty("--accent2", theme?.accent || ACCENTS[palette][1]);
+  }
+  else if (LOOK.accent === "system" && /^#[0-9a-f]{6}$/i.test(SYS.accent || "")) { st.setProperty("--accent", hexMix(SYS.accent, light ? "#000000" : "#ffffff", light ? .12 : .22)); st.setProperty("--accent2", SYS.accent); }
   else if (LOOK.accent !== "cover") { const a = ACCENTS[LOOK.accent]; if (a && LOOK.accent !== "moe" && LOOK.accent !== "system") { st.setProperty("--accent", a[0]); st.setProperty("--accent2", a[1]); } else { st.removeProperty("--accent"); st.removeProperty("--accent2"); } }
   visColorKey = null; if (typeof S !== "undefined") visAccent(S.track && S.track.cover);
   lookTrack(); lookTint();
 }
 function lookTrack() {
-  if (LOOK.accent === "cover") {
+  if (!(document.documentElement.classList.contains("light") ? LOOK.paletteLight : LOOK.paletteDark) && LOOK.accent === "cover") {
     const t = S && S.track;
     coverPalette(t && t.cover).then(p => { if (p && LOOK.accent === "cover") { document.documentElement.style.setProperty("--accent", p.c4 || p.c3); document.documentElement.style.setProperty("--accent2", p.c5 || p.c1); } });
   }
@@ -4631,6 +4894,8 @@ function lookPanel(s = {}) {
   return `<h4>${_t("Theme and colors")}</h4>
     <label>${_t("Theme")} <select data-lks="mode">${opt("system", LOOK.mode, _t("Like the system") + (typeof SYS.dark === "boolean" ? (SYS.dark ? " " + _t("(dark now)") : " " + _t("(light now)")) : ""))}${opt("dark", LOOK.mode, _t("Dark"))}${opt("light", LOOK.mode, _t("Light"))}</select></label>
     <div><div class="muted" style="margin-bottom:6px">${_t("Accent color")}</div><div class="lksw"><button class="cov ${LOOK.accent === "system" ? "on" : ""}" data-acc="system" title="${_t("The KDE accent (System Settings → Colors)")}"><i style="display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px;background:${esc(SYS.accent || "var(--accent2)")}"></i>${_t("System")}</button>${sw}<button class="cov ${LOOK.accent === "cover" ? "on" : ""}" data-acc="cover">${_t("From the playing cover")}</button></div></div>
+    ${["paletteLight","paletteDark"].map(key => `<label>${key === "paletteLight" ? _t("Light palette") : _t("Dark palette")}
+      <select id="${key}" data-lks="${key}">${opt("",LOOK[key],_t("Default"))}${opt("desktop",LOOK[key],_t("System"))}${SYS.omarchy?.background ? opt("omarchy",LOOK[key],"Omarchy") : ""}${Object.keys(ACCENTS).map(k=>opt(k,LOOK[key],_t(k))).join("")}</select></label>`).join("")}
     ${ck("tint", _t("Background in the color of what's playing"))}
     ${ck("pageColor", _t("Albums, artists and playlists in their cover color"))}
     ${ck("bartint", _t("Bottom bar edge in the color of what's playing"))}
@@ -4640,8 +4905,13 @@ function lookPanel(s = {}) {
       <input type="text" id="lkfname" list="lkflist" autocomplete="off" spellcheck="false" placeholder="${_t("Type or choose an installed font")}" value="${custom ? esc(fontName(LOOK.font)) : ""}"><datalist id="lkflist"></datalist>
       <span class="muted" id="lkfmsg" style="font-size:12.5px">${_t("Any font installed on the PC (including ~/.local/share/fonts).")}</span></div>
     <div class="lkfprev" id="lkfprev">${_t("Preview:")} Aa Bb Cc · Ñ á é · 0123 · あア漢</div>
+    <label class="ck"><input type="checkbox" id="smilk" ${s.milkdrop ? "checked" : ""}> ${_t("MilkDrop behind full-screen lyrics")}</label>
     <label>${_t("Lyrics text size")} <input type="range" min="20" max="48" step="2" data-lks="lyrics" value="${+LOOK.lyrics || 30}"> <span class="muted" id="lkfs">${+LOOK.lyrics || 30}px</span></label>
     <label>${_t("Your name for the Home greeting")} <input type="text" data-lks="name" value="${esc(LOOK.name)}" placeholder="${_t("e.g. June")}"></label>
+    <h4>${_t("Mini player")}</h4>
+    <div id="miniGallery"></div>
+    <label>${_t("Import skin background (.wmz)")} <input id="skinFile" type="file" accept=".wmz"></label>
+    <label>${_t("Tray icon")} <select id="trayColor"><option value="default">${_t("Default")}</option><option value="white">${_t("White")}</option><option value="black">${_t("Black")}</option></select></label>
     <h4>${_t("Bottom bar")}</h4>
     <label class="ck"><input type="checkbox" id="svis" ${s.visualizer !== false ? "checked" : ""}> ${_t("Bars that move with the music")} <span class="muted">${_t("(spectrum analyzer; stops by itself when nothing plays)")}</span></label>
     <label>${_t("Bar style")} <select data-lks="visbar">${opt("1", LOOK.visbar !== false ? "1" : "0", _t("Behind the whole bar"))}${opt("0", LOOK.visbar !== false ? "1" : "0", _t("Small, next to the song"))}</select></label>
@@ -4662,7 +4932,7 @@ function bindLookPanel() {
   document.querySelectorAll("[data-lks]").forEach(c => c.oninput = () => { LOOK[c.dataset.lks] = c.dataset.lks === "visbar" ? c.value === "1" : c.value; saveLook(); applyLook();
     if (c.dataset.lks === "lyrics") $("#lkfs").textContent = c.value + "px";
     if (c.dataset.lks === "name") api("/api/settings", { user_name: c.value.trim().slice(0, 30) }, "PUT").catch(e => toast(e.message)); });
-  const reset = v => { LOOK = { ...v, name: v === LOOK_OLD ? "" : LOOK.name }; saveLook(); applyLook(); vSettings(); toast(v === LOOK_OLD ? _t("Old look") : _t("Everything new on")); };
+  const reset = v => { LOOK = { ...v, name: v === LOOK_OLD ? "" : LOOK.name }; saveLook(); applyLook(); vSettings("look"); toast(v === LOOK_OLD ? _t("Old look") : _t("Everything new on")); };
   $("#lkold").onclick = () => reset(LOOK_OLD); $("#lknew").onclick = () => reset(LOOK_NEW);
   const fs = $("#lkfont"), box = $("#lkfcust"), inp = $("#lkfname"), msg = $("#lkfmsg");
   const setFont = v => { LOOK.font = v; saveLook(); applyLook(); relist(); };
@@ -4793,8 +5063,6 @@ api("/api/settings").then(s => {
   onlineRecommendations = s.online_recommendations === true;
   if (!downloaderAvailable) return;
   document.documentElement.setAttribute("data-downloader", "");
-  window._dlSvcs = s.dl_services || { superflac: true, tidal: false, youtube: false };
-  window._sfQuality = s.sf_quality || "FLAC";
   setTimeout(dlPoll, 3000);
   api("/api/recs/jobs").then(j => { RECJOBS = j; if (Object.values(j).some(x => !["done", "error", "not_found"].includes(x.state))) recPollStart(); }).catch(() => {});
 }).catch(() => {}).then(() => loadLibrary()).then(() => poll(true));

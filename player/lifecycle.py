@@ -3,14 +3,11 @@ import os
 import threading
 import traceback
 
-import analysis
 import covers
 import disk_runtime
 import downloader_bridge
 import library
-import memory_manager
 import playback
-import platform_compat
 import phone_audio
 import player_health
 import player_state
@@ -65,17 +62,9 @@ def _startup():
     threading.Thread(target=library._rescan_loop, daemon=True).start()
     if player_state.settings().get("replaygain") != "off":
         threading.Thread(target=playback.gain_worker, daemon=True).start()
-    memory_manager.start()
 
 
 def _shutdown():
-    if platform_compat.is_windows() and analysis._worker_pid() is not None:
-        analysis.stop_worker()
-    try:
-        import remote_host
-        remote_host.remote_stop()
-    except Exception:
-        traceback.print_exc()
     playback.sleep_inhibition.inhibitor.close()
     downloader_bridge.stop_downloader()
     for tm in list(playlists_api._undo_rm.values()):

@@ -315,7 +315,7 @@ def get_tags(tid: int):
 def put_tags(tid: int, body: dict):
     """{title, artist, …}: writes the tags to the file (backup in ~/backups-cachy/audioforge-tags) and rereads it."""
     path = library._track_file(tid)
-    keys = {"title", "artist", "album", "albumartist", "year", "genre", "track", "disc"}
+    keys = libtools.TAG_KEYS
     out = libtools.write_tags(path, {k: v for k, v in body.items() if k in keys})
     library.scan()
     return out

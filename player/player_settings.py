@@ -58,6 +58,8 @@ DEFAULTS = {
     "pl_sort": "custom",
     "pl_order": [],
     "visualizer": True,
+    "milkdrop": False,
+    "tray_color": "default",
     "music_videos": True,
     "online_artist_photos": False,
     "online_recommendations": False,

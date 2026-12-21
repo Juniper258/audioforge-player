@@ -18,6 +18,7 @@ import disk_runtime
 import library
 import player_health
 import platform_compat
+import player_options
 import player_state
 import scrobbling
 import sleep_inhibition
@@ -344,6 +345,7 @@ def play_context(paths, start, ctype, name, shuffle=None, pos=0, paused=False):
     if start is None and not shuffle and ctype in ("folder", "songs") and len(paths) > 1:
         i = random.randrange(len(paths))
         paths = paths[i:] + paths[:i]
+    ctx.pop("stop_album", None)
     ctx.pop("queue_cleared", None)
     ctx.update(type=ctype, name=name, original=list(paths), shuffle=shuffle)
     if shuffle:
@@ -515,6 +517,12 @@ def _on_time():
     if _heard(pos, dur) and p.get("path"):
         threading.Thread(target=_record_play, args=(p["path"],), daemon=True).start()
     left = dur - pos
+    if ctx.get("stop_album") and left < 0.45 and not p.get("pause"):
+        queue = [row.get("filename") for row in p.get("playlist") or []]
+        if player_options.album_end(ctx["stop_album"], p.get("playlist-pos") or 0, queue):
+            ctx.pop("stop_album")
+            mpv.set("pause", True)
+            return
     if fx["sleep_eot"] and left < 0.8 and not p.get("pause"):
         fx["sleep_eot"] = False
         mpv.set("pause", True)
@@ -808,8 +816,22 @@ def play(body: dict):
     c = body.get("ctx") or {}
     play_context(library._paths(ids), body.get("start"), c.get("type") or "songs", c.get("name", ""), body.get("shuffle"),
                  float(body.get("pos") or 0), bool(body.get("paused")))
+    if c.get("type") == "album" and c.get("stop_album"):
+        ctx["stop_album"] = list(ctx["original"])
     discord.poke()
     return {"ok": True, "shuffle": ctx["shuffle"]}
+
+
+@router.post("/api/album-stop")
+def album_stop(body: dict):
+    paths = library._paths(body.get("ids") or [])
+    if not paths or mpv.props.get("path") not in paths:
+        return {"active": False}
+    if body.get("enabled"):
+        ctx["stop_album"] = paths
+    else:
+        ctx.pop("stop_album", None)
+    return {"active": bool(ctx.get("stop_album"))}
 
 
 @router.post("/api/shuffle")
@@ -993,7 +1015,7 @@ _cont_lock = threading.Lock()
 def _maybe_continue():
     time.sleep(1.5)
     s = player_state.settings()
-    if not s.get("autodj_on") or fx["sleep_until"] or fx["sleep_eot"]:
+    if ctx.get("stop_album") or not s.get("autodj_on") or fx["sleep_until"] or fx["sleep_eot"]:
         return
     p = mpv.props
     pl = p.get("playlist") or []

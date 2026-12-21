@@ -55,8 +55,6 @@ def run_owned(port):
             pass
         server.should_exit = True
 
-    # Load native extension modules before starting the blocking stdin watcher.
-    server.config.load()
     threading.Thread(target=watch_owner, daemon=True).start()
     server.run()
 
