@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=AudioForge Player
+Exec=AppRun
+Icon=audioforge-player
+Categories=AudioVideo;Audio;Player;
+Terminal=false

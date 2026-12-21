@@ -20,6 +20,17 @@ own or are otherwise legally authorized to use. See
 
 The screenshots use a fictional library generated for the documentation.
 
+## Run on Linux without installing
+
+Download the x86-64 AppImage from [Releases](https://github.com/Juniper258/audioforge-player/releases). Allow execution in your file manager and open the file, or run the following in the download directory.
+
+```sh
+chmod +x AudioForge_Player-1.2.1-x86_64.AppImage
+./AudioForge_Player-1.2.1-x86_64.AppImage
+```
+
+The AppImage bundles Python, the player dependencies, mpv, FFmpeg and ffprobe. No administrator privileges are needed. On a standard glibc desktop it uses the native GTK window when supported, otherwise it opens the local player in your browser. Without FUSE, run the same command with `--appimage-extract-and-run`. In browser mode the local server stays running until you stop it with Ctrl+C in its terminal. Replace the AppImage to update. Settings and music stay outside the image.
+
 ## Install on Linux
 
 Download `audioforge-player-<version>-linux.tar.gz` from the Releases page, then:

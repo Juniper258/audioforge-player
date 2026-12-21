@@ -27,3 +27,20 @@ The updater verifies archives with a built-in implementation of the minisign sig
 5. Check a signature: `python -c "import sys; sys.path.insert(0, 'player'); import minisign, update_engine; print(minisign.verify_file(update_engine.PUBLIC_KEY, 'audioforge-player-linux.zip', 'audioforge-player-linux.zip.minisig'))"`, or `minisign -V -P <public key> -m audioforge-player-linux.zip` if minisign is installed.
 
 Publish the assets, the `.minisig` files and `SHA256SUMS` on the GitHub release yourself.
+
+### Linux AppImage
+
+Build on x86-64 Linux with Bash, Git, rsync, curl, tar, xz, GNU coreutils, binutils, uv and a C++ toolchain. Use an Ubuntu 22.04 build environment for the native Python extensions when possible. The portable CPython distribution and manylinux wheels avoid linking the server against the build host's Python. The media wrapper uses a private loader for mpv so its libraries do not change GTK or the user's browser.
+
+```sh
+packaging/appimage/build.sh "$HOME/audioforge-releases"
+image="$HOME/audioforge-releases/AudioForge_Player-$(cat VERSION)-x86_64.AppImage"
+python3 packaging/appimage/smoke-test.py "$image"
+APPIMAGE_EXTRACT_AND_RUN=1 python3 packaging/appimage/smoke-test.py "$image"
+```
+
+The test uses a temporary home, loopback port, fake browser opener and null audio output. Also test a real desktop session with GTK 3, PyGObject, WebKit2GTK 4.1 and Ayatana AppIndicator. The fallback requires a browser and xdg-open or gio. The AppImage is read-only and separate from ZIP updates.
+
+The full release script builds this file, includes it in SHA256SUMS and signs it alongside the update archives. Verify its detached signature using the same public key before publishing. Include the AppImage and its .minisig in the release.
+
+Keep the SHA-256-addressed downloads in `$AF_PKG_CACHE/appimage` (default `~/.cache/audioforge-packaging/appimage`). Upstream continuous releases can replace or retire assets. Retain a copy of each input for rebuilds and corresponding source and license records for redistribution. Review upstream changes before refreshing assets.lock. Regenerate the Python lock when requirements change with `uv pip compile --python 3.13 --python-platform x86_64-manylinux_2_28 --generate-hashes --no-header --no-annotate requirements.txt -o packaging/appimage/requirements.lock`. Hashes pin inputs, but native compilation and signing can vary across build hosts.

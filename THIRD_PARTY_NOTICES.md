@@ -197,3 +197,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Linux AppImage
+
+The portable Linux build contains the [AppImage type 2 runtime](https://github.com/AppImage/type2-runtime),
+[standalone CPython](https://github.com/astral-sh/python-build-standalone),
+the Python packages above, [mpv and its runtime libraries](https://github.com/pkgforge-dev/mpv-AppImage)
+and the GPL build of [FFmpeg and ffprobe](https://github.com/FFmpeg-Builds/FFmpeg-Builds).
+See [assets.lock](packaging/appimage/assets.lock) for the exact binary sources and hashes.
+The build uses the mpv executable and libraries directly, without the upstream launcher or update hooks.
+Bundled notices are under `media/share/licenses` and the Python distribution.

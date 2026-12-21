@@ -1,5 +1,11 @@
 # Novedades
 
+## 1.2.1
+
+- En Linux x86-64 puedes usar el AppImage portátil con Python, mpv y FFmpeg incluidos. Si la ventana de escritorio no está disponible, se abre en tu navegador predeterminado.
+- Las secciones de ajustes mantienen el estilo elegido en Bordes al abrirse, y la lista de ajustes se ve más limpia. El botón del minirreproductor ahora está en Apariencia en vez de en su propia sección Más.
+- Las páginas de álbum en escritorio ya no muestran la fecha de salida debajo de las canciones. El reproductor web del teléfono sí la sigue mostrando.
+
 ## 1.2.0
 
 - Los ajustes se organizan en secciones desplegables. En Letras, las opciones de reproducción quedan a la vista y los indicadores de aleatorio y repetición se sincronizan con la barra.

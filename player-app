@@ -37,7 +37,9 @@ import store
 from player_settings import DEFAULTS
 import update_launcher
 from i18n_es import ES  # noqa: E402
-URL = "http://localhost:47661/"
+PORTABLE = Path(HERE).parent if os.environ.get("AF_PORTABLE_ROOT") == str(Path(HERE).parent) else None
+PORT = int(os.getenv("AF_PLAYER_PORT", "47661")) if PORTABLE else 47661
+URL = f"http://127.0.0.1:{PORT}/" if PORTABLE else "http://localhost:47661/"
 TRIAL = os.environ.pop(update_launcher.TRIAL, "")
 
 
@@ -132,25 +134,28 @@ def start_server():
             sys.exit(1)
         return None
     else:
-        python = os.path.join(HERE, "venv/bin/python")
-        if not os.path.isfile(python):
-            python = sys.executable
-        checker = [python, os.path.join(HERE, "player/requirements_check.py"), "--bootstrap", "--desktop"]
-        result = json.loads(subprocess.check_output(checker, cwd=HERE))
-        status = result["python"]
-        if status["count"] and status["can_install"] and status["preference"] is None:
-            decision = confirm_python(status["count"])
-            if decision:
-                result = json.loads(subprocess.check_output([*checker, "--" + decision], cwd=HERE))
-                status = result["python"]
-        if status["command"]:
-            print(status["command"], file=sys.stderr)
+        if PORTABLE:
+            python = str(PORTABLE / "python/bin/python3")
+        else:
+            python = os.path.join(HERE, "venv/bin/python")
+            if not os.path.isfile(python):
+                python = sys.executable
+            checker = [python, os.path.join(HERE, "player/requirements_check.py"), "--bootstrap", "--desktop"]
+            result = json.loads(subprocess.check_output(checker, cwd=HERE))
+            status = result["python"]
+            if status["count"] and status["can_install"] and status["preference"] is None:
+                decision = confirm_python(status["count"])
+                if decision:
+                    result = json.loads(subprocess.check_output([*checker, "--" + decision], cwd=HERE))
+                    status = result["python"]
+            if status["command"]:
+                print(status["command"], file=sys.stderr)
         lp = store.cache_dir() / "logs/player.log"
         env = os.environ | {"AF_PLAYER_APP": "1", "PYTHONDONTWRITEBYTECODE": "1"}
         proc = subprocess.Popen([python, os.path.join(HERE, "player/runtime_logs.py"),
                                  "server:app", "--app-dir", "player", "--host", "127.0.0.1",
-                                 "--port", "47661", "--no-access-log"], cwd=HERE, env=env,
-                                start_new_session=env.get("AF_BROWSER_MODE") == "1")
+                                 "--port", str(PORT), "--no-access-log"], cwd=HERE, env=env,
+                                start_new_session=not PORTABLE and env.get("AF_BROWSER_MODE") == "1")
         update_launcher.mark_server(TRIAL, proc.pid)
         for _ in range(150):
             if proc.poll() is not None:
@@ -181,12 +186,34 @@ def main():
                 return proc.wait()
         return 0
     try:
+        if PORTABLE and os.getenv("AF_BROWSER_MODE") == "1":
+            raise ImportError("Browser mode requested")
         load_desktop()
+        if PORTABLE and (not hasattr(WebKit2, "MemoryPressureSettings") or not Gtk.init_check()[0]):
+            raise RuntimeError("Native window unavailable")
     except (ImportError, ValueError, OSError, RuntimeError):
         os.environ["AF_BROWSER_MODE"] = "1"
-        start_server()
+        proc = start_server()
         print(tr("The desktop window is unavailable. AudioForge is opening in your browser."), file=sys.stderr)
-        subprocess.Popen(["xdg-open", URL])
+        if PORTABLE:
+            import shutil
+            import signal
+            opener = ["xdg-open"] if shutil.which("xdg-open") else ["gio", "open"]
+            print(URL, flush=True)
+            try:
+                subprocess.Popen([*opener, URL])
+            except OSError as error:
+                print(error, file=sys.stderr)
+            # Keep the read-only image mounted until the browser server exits.
+            if proc:
+                signal.signal(signal.SIGTERM, lambda *_: proc.terminate())
+                try:
+                    return proc.wait()
+                except KeyboardInterrupt:
+                    proc.terminate()
+                    return proc.wait()
+        else:
+            subprocess.Popen(["xdg-open", URL])
         update_launcher.mark_started(TRIAL)
         return
     if show_running():
@@ -440,7 +467,7 @@ def main():
 
 
 if __name__ == "__main__":
-    if not TRIAL:
+    if not TRIAL and not PORTABLE:
         result = update_launcher.handoff(Path(HERE), sys.argv[1:], 47661)
         if result is not None:
             sys.exit(result)

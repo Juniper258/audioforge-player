@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export PATH="$root/usr/bin:$PATH" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+unset PYTHONHOME PYTHONPATH
+export AF_PORTABLE_ROOT="$root"
+export XDG_DATA_DIRS="$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+python="$root/python/bin/python3"
+# Use the distribution interpreter only for its matching GObject bindings.
+if [ "${AF_BROWSER_MODE:-}" != 1 ] && [ -x /usr/bin/python3 ] &&
+    /usr/bin/python3 -c 'import sys; assert sys.version_info >= (3,10); import gi' 2>/dev/null; then
+    python=/usr/bin/python3
+fi
+exec "$python" "$root/app/player-app" "$@"
