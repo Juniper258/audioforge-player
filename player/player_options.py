@@ -126,7 +126,11 @@ def skin_preview(data):
             raw = archive.read(files[name])
             if len(raw) > 1_000_000 or b"<!DOCTYPE" in raw.replace(b"\0", b"").upper():
                 raise ValueError
-            xml = ElementTree.fromstring(raw)
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                text = raw.decode("cp1252", "replace")
+            xml = ElementTree.fromstring(text)
             prefix = PurePosixPath(name).parent
             view = next(n for n in xml.iter() if n.tag.lower() == "view")
             controls = {}

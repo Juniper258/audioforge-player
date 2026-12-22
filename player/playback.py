@@ -412,7 +412,7 @@ def state() -> dict:
         "shuffle": ctx["shuffle"], "ctx": {"type": ctx["type"], "name": ctx["name"]},
         "current_folder": settings["current"],
         "error": getattr(mpv, "error", None),
-        "sleep": {"until": fx["sleep_until"], "eot": fx["sleep_eot"]},
+        "sleep": {"until": fx["sleep_until"], "eot": fx["sleep_eot"], "context": bool(ctx.get("stop_album"))},
         "remote": _connect_active(),
     }
 
@@ -517,10 +517,12 @@ def _on_time():
     if _heard(pos, dur) and p.get("path"):
         threading.Thread(target=_record_play, args=(p["path"],), daemon=True).start()
     left = dur - pos
-    if ctx.get("stop_album") and left < 0.45 and not p.get("pause"):
+    boundary = ctx.get("stop_album")
+    if boundary and left < 0.45 and not p.get("pause"):
         queue = [row.get("filename") for row in p.get("playlist") or []]
-        if player_options.album_end(ctx["stop_album"], p.get("playlist-pos") or 0, queue):
-            ctx.pop("stop_album")
+        if (player_options.album_end(boundary, p.get("playlist-pos") or 0, queue)
+                and ctx.get("stop_album") is boundary):
+            ctx.pop("stop_album", None)
             mpv.set("pause", True)
             return
     if fx["sleep_eot"] and left < 0.8 and not p.get("pause"):
@@ -592,11 +594,14 @@ def _sleep_run(gen):
             _vol_to(_base() * i / 20)
             time.sleep(0.5)
         else:
-            mpv.set("pause", True)
+            if fx["sleep_gen"] == gen:
+                mpv.set("pause", True)
     finally:
         time.sleep(0.3)
         _vol_to(_base())
-        fx.update(sleep_fade=False, sleep_until=0)
+        fx["sleep_fade"] = False
+        if fx["sleep_gen"] == gen:
+            fx["sleep_until"] = 0
 
 
 def _measure(path) -> float:
@@ -717,7 +722,7 @@ def _session_snapshot():
     rep = "one" if p.get("loop-file") in ("inf", True) else ("all" if p.get("loop-playlist") in ("inf", True) else "off")
     return {"paths": paths, "index": index, "pos": round(pos, 1),
             "repeat": rep, "ctx": {"type": ctx["type"], "name": ctx["name"], "shuffle": ctx["shuffle"]},
-            "original": ctx["original"], "saved": time.time()}
+            "stop_context": bool(ctx.get("stop_album")), "original": ctx["original"], "saved": time.time()}
 
 
 def _save_session(force=False):
@@ -725,7 +730,7 @@ def _save_session(force=False):
     if not snap:
         return
     sig = (len(snap["paths"]), snap["index"], snap["paths"][snap["index"]] if snap["index"] < len(snap["paths"]) else "",
-           int(snap["pos"] // 5), snap["repeat"], snap["ctx"]["shuffle"])
+           int(snap["pos"] // 5), snap["repeat"], snap["ctx"]["shuffle"], snap.get("stop_context", False))
     with _session_lock:
         if not force and sig == _save_session.last:
             return
@@ -779,6 +784,8 @@ def _restore_session():
     c = snap.get("ctx") or {}
     ctx.update(type=c.get("type"), name=c.get("name") or "", shuffle=bool(c.get("shuffle")),
                original=[x for x in snap.get("original") or paths if (physical := disk_runtime._physical_path(x)) and os.path.exists(physical)])
+    if snap.get("stop_context") and ctx["type"] in ("album", "playlist"):
+        ctx["stop_album"] = list(ctx["original"])
     mpv.set("pause", True)
     _loadlist(paths, "replace")
     mpv.cmd("playlist-play-index", idx, wait=True)
@@ -816,22 +823,8 @@ def play(body: dict):
     c = body.get("ctx") or {}
     play_context(library._paths(ids), body.get("start"), c.get("type") or "songs", c.get("name", ""), body.get("shuffle"),
                  float(body.get("pos") or 0), bool(body.get("paused")))
-    if c.get("type") == "album" and c.get("stop_album"):
-        ctx["stop_album"] = list(ctx["original"])
     discord.poke()
     return {"ok": True, "shuffle": ctx["shuffle"]}
-
-
-@router.post("/api/album-stop")
-def album_stop(body: dict):
-    paths = library._paths(body.get("ids") or [])
-    if not paths or mpv.props.get("path") not in paths:
-        return {"active": False}
-    if body.get("enabled"):
-        ctx["stop_album"] = paths
-    else:
-        ctx.pop("stop_album", None)
-    return {"active": bool(ctx.get("stop_album"))}
 
 
 @router.post("/api/shuffle")
@@ -984,14 +977,23 @@ def gain_status():
 
 @router.post("/api/sleep")
 def set_sleep(body: dict):
-    """{minutes} (0 = remove) or {end_of_track: true}: stop the music later."""
+    """Replace the timer, rejecting stale menu choices after a context switch."""
+    target = body.get("end_of_context")
+    if target is not None:
+        if (ctx["type"] not in ("album", "playlist") or not ctx.get("original")
+                or target != {"type": ctx["type"], "name": ctx["name"]}
+                or mpv.props.get("path") not in ctx["original"]):
+            raise HTTPException(409, "Playback context changed")
+        ctx["stop_album"] = list(ctx["original"])
+    else:
+        ctx.pop("stop_album", None)
     fx["sleep_gen"] += 1
     fx.update(sleep_eot=bool(body.get("end_of_track")), sleep_until=0)
     m = float(body.get("minutes") or 0)
     if m > 0:
         fx["sleep_until"] = time.time() + m * 60
         threading.Thread(target=_sleep_run, args=(fx["sleep_gen"],), daemon=True).start()
-    return {"until": fx["sleep_until"], "eot": fx["sleep_eot"]}
+    return {"until": fx["sleep_until"], "eot": fx["sleep_eot"], "context": bool(ctx.get("stop_album"))}
 
 
 @router.post("/api/remote/take")

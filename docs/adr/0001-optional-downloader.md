@@ -19,3 +19,7 @@ updates. Changes to the add-on location take effect on the next startup.
 **Alternatives considered.** An HTTP health check would make the UI depend on
 whether the downloader service happened to be running. Keeping the integration
 in a separate player build would duplicate the installation and testing paths.
+
+### Add-on release notices
+
+The desktop compares the packaged DOWNLOADER_VERSION with the add-on's VERSION file. An absent add-on or an older installation without a version can still receive the notice. No online check or add-on startup is needed. The local downloader-notices.json records first use, first detection and dismissal for each profile. New add-on versions can reuse one Drive folder without changing the player updater or including provider code in player releases. The AppImage uses the user data directory because its mounted filesystem is read-only.

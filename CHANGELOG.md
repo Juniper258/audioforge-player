@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.2
+
+- New profiles try six preset sources, then the connected account. The queue shows when it uses YouTube as a last resort.
+- Failed downloads now clear temporary files. Progress reaches 100% only after the track is saved.
+- On the web, expand missing album tracks to download one song or complete the album. The album sleep timer now uses a shorter label.
+- Desktop Settings now follows the web layout, with searchable categories and a dedicated page for each section.
+- Download songs in pairs. Repeated requests share the active job, and files appear in the library after tagging.
+- On slow connections, automatic web playback can switch to 96 kbps. The player keeps buffering while data is arriving.
+- Use the sleep timer to stop at the end of the current album or playlist. Download options now share the same layout on desktop and mobile.
+- The optional downloader supports local JavaScript download extensions, source-specific searches and quality settings on desktop and mobile.
+- Choose which download sources to use and their priority on desktop and mobile. YouTube remains enabled as the final fallback.
+- The desktop player announces new downloader releases even without the add-on. A New badge marks the first installation. Settings → Updates keeps the download link available after dismissal.
+
 ## 1.2.1
 
 - The desktop music folder picker saves and selects the folder immediately. Library changes during a scan trigger a follow-up scan, and open song lists refresh when indexing finishes.

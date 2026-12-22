@@ -172,4 +172,5 @@ def _log(msg: str):
     print(time.strftime("%F %T"), msg, flush=True)
 
 
+FIRST_LIBRARY = not (DATA / "library.db").exists()
 db = _open_library(DATA / "library.db")

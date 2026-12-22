@@ -9,6 +9,7 @@ import library
 import lifecycle
 import lyrics_api
 import maintenance
+import memory_manager
 import phone_audio
 import phone_stream
 import changelog
@@ -84,6 +85,7 @@ for router in (
     remote_app.router.routes.extend(router.routes)
 
 app.router.add_event_handler("startup", lifecycle._startup)
+app.router.add_event_handler("startup", memory_manager.start)
 app.router.add_event_handler("startup", remote_host._remote_boot)
 app.router.add_event_handler("startup", updates._schedule)
 app.router.add_event_handler("startup", recommendations.warm_mixes)

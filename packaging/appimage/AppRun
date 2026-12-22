@@ -4,6 +4,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export PATH="$root/usr/bin:$PATH" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
 unset PYTHONHOME PYTHONPATH
 export AF_PORTABLE_ROOT="$root"
+export AF_DOWNLOADER_DIR="${AF_DOWNLOADER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/audioforge-player/downloader}"
 export XDG_DATA_DIRS="$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 python="$root/python/bin/python3"
 # Use the distribution interpreter only for its matching GObject bindings.

@@ -73,7 +73,12 @@ def _download_quality_js():
     return _folder_settings_asset("download-quality.js", "text/javascript")
 
 
+def _download_quality_css():
+    return _folder_settings_asset("download-quality.css", "text/css")
+
+
 for asset_router in (router, mobile_router):
+    asset_router.get("/download-quality.css")(_download_quality_css)
     asset_router.get("/download-quality.js")(_download_quality_js)
     asset_router.get("/player-controls.js")(_player_controls_js)
     asset_router.get("/m3u.js")(_m3u_js)

@@ -44,3 +44,7 @@ The test uses a temporary home, loopback port, fake browser opener and null audi
 The full release script builds this file, includes it in SHA256SUMS and signs it alongside the update archives. Verify its detached signature using the same public key before publishing. Include the AppImage and its .minisig in the release.
 
 Keep the SHA-256-addressed downloads in `$AF_PKG_CACHE/appimage` (default `~/.cache/audioforge-packaging/appimage`). Upstream continuous releases can replace or retire assets. Retain a copy of each input for rebuilds and corresponding source and license records for redistribution. Review upstream changes before refreshing assets.lock. Regenerate the Python lock when requirements change with `uv pip compile --python 3.13 --python-platform x86_64-manylinux_2_28 --generate-hashes --no-header --no-annotate requirements.txt -o packaging/appimage/requirements.lock`. Hashes pin inputs, but native compilation and signing can vary across build hosts.
+
+### Optional downloader
+
+Keep downloader archives separate from player releases. Only advance player/DOWNLOADER_VERSION when the add-on changes. Check the matching ZIPs and the installation guide in the shared Drive folder before publishing. Confirm that the read-only folder link in player/downloader_updates.py opens without signing in. Never include a personal account link or access credentials.

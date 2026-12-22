@@ -1,4 +1,8 @@
 ES: dict[str, str] = {
+    "Download extensions unavailable. Reinstall the downloader with Mornye or check the extensions folder.": "Las extensiones de descarga no están disponibles. Reinstala el descargador con Mornye o revisa la carpeta de extensiones.",
+    "YouTube is always enabled as the last resort. Audio may be lossy.": "YouTube siempre está activo como último recurso. El audio puede tener pérdida de calidad.",
+    "Using YouTube fallback": "Usando el respaldo de YouTube",
+    "Trying source {n}": "Probando la fuente {n}",
     "Import playlist": "Importar lista",
     "M3U playlists": "Listas M3U",
     "Download M3U8": "Descargar M3U8",
@@ -213,8 +217,6 @@ ES: dict[str, str] = {
     "fallback, as is": "respaldo, tal cual",
     "connected, Hi-Res": "conectado, Hi-Res",
     "needs account": "necesita cuenta",
-    "Toggle the services you want to use for downloading. SuperFLAC downloads from any link without needing a Tidal account.": "Activa los servicios que quieras usar para descargar. SuperFLAC descarga desde cualquier enlace sin necesitar cuenta de Tidal.",
-    "SuperFLAC quality": "Calidad de SuperFLAC",
     "Lyrics folder": "Carpeta de letras",
     "Lyrics folder:": "Carpeta de letras:",
     "Empty = Letras/ inside the music folder": "Vacío = Letras/ dentro de la carpeta de música",

@@ -86,7 +86,7 @@ DEFAULTS = {
     "eq_on": True,
     "eq_preamp_db": 0.0,
     "eq_bands_db": [0.0] * 10,
-    "dl_services": {"superflac": True, "tidal": False, "youtube": False},
+    "dl_services": {"tidal": False, "youtube": True},
     "sf_quality": "FLAC",
 }
 EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]

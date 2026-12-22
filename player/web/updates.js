@@ -110,3 +110,90 @@ window.AudioForgeUpdates = function (api, endpoint, t, notice) {
     }
   };
 };
+
+window.AudioForgeDownloaderNotice = function (api, t, toast) {
+  let release;
+  const badge = document.getElementById("addonNew");
+  const notice = document.getElementById("addonNotice");
+
+  async function dismiss(item) {
+    try {
+      await api("/api/downloader-release/" + item, {});
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  function link(host) {
+    if (!release?.url || !/^https:\/\/drive\.google\.com\/drive\/folders\/[\w-]+(?:\?[^\s]*)?$/.test(release.url)) return;
+    const a = document.createElement("a");
+    a.href = release.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = t("Download here");
+    host.append(a);
+  }
+
+  function settings(host) {
+    if (!release || !host) return;
+    const title = document.createElement("h4");
+    title.textContent = t("Downloader");
+    const text = document.createElement("span");
+    text.textContent = release.outdated ? t("Downloader {version} is available.", release) : t("The downloader is up to date.");
+    host.replaceChildren(title, text);
+    link(host);
+  }
+
+  async function load() {
+    release = await api("/api/downloader-release");
+    badge.textContent = t("NEW");
+    badge.hidden = !release.new;
+    settings(document.getElementById("addonSettings"));
+    if (!release.notify) return;
+    const message = document.createElement("span");
+    message.textContent = t("The downloader was updated to {version}.", release);
+    const close = document.createElement("button");
+    close.textContent = "×";
+    close.title = t("Close");
+    close.setAttribute("aria-label", t("Close"));
+    close.onclick = () => { notice.hidden = true; dismiss("notice"); };
+    notice.replaceChildren(message);
+    link(notice);
+    if (!notice.querySelector("a")) {
+      const guideLink = document.createElement("a");
+      guideLink.href = "#download";
+      guideLink.textContent = t("Downloader");
+      notice.append(guideLink);
+    }
+    notice.append(close);
+    notice.hidden = false;
+  }
+
+  function open() {
+    if (!badge.hidden) {
+      badge.hidden = true;
+      dismiss("badge");
+    }
+  }
+
+  function guide(host) {
+    const panel = document.createElement("div");
+    panel.className = "view";
+    panel.id = "addonGuide";
+    for (const [tag, text] of [
+      ["h1","Downloader"],
+      ["p","Choose the ZIP for your system and read the installation guide in the same folder."],
+      ["h2","First installation"],
+      ["p","Quit AudioForge and extract the ZIP. Copy the downloader folder next to app, then reopen AudioForge."],
+      ["h2","Updating the downloader"],
+      ["p","Quit AudioForge, rename the old downloader folder as a backup and copy the new folder into its place."]
+    ]) {
+      const el = document.createElement(tag);
+      el.textContent = t(text);
+      panel.append(el);
+    }
+    link(panel);
+    host.replaceChildren(panel);
+  }
+  return {load, open, settings, guide};
+};

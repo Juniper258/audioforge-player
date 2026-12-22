@@ -54,3 +54,5 @@ dist/
 *.swp
 *~
 .DS_Store
+
+/downloader-releases/

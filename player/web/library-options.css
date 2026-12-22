@@ -50,3 +50,190 @@ body.lyricsOpen .pbar, #lyqbtn { display:none !important; }
   #lyfs.q .lyl { display:none; }
   #lyfs.q .lyqp { width:100%; flex:1; }
 }
+
+#addonNotice:not([hidden]) { display:grid; grid-template-columns:1fr auto; gap:6px 14px; width:min(340px,calc(100vw - 24px)); padding:14px 16px; margin-top:6px; border-radius:var(--r3); color:var(--text); background:var(--panel); box-shadow:0 8px 32px var(--shadow); }
+#addonNotice button { grid-column:2; grid-row:1; color:var(--muted); font-size:20px; }
+#addonNotice a, #addonSettings a, #addonGuide a { color:var(--accent); font-weight:600; width:fit-content; }
+#addonSettings { display:grid; gap:8px; }
+#addonGuide { max-width:680px; line-height:1.55; }
+.nav [data-go="download"] { position:relative; }
+#addonNew { position:absolute; top:-3px; left:46px; font-size:10px; line-height:1; font-weight:700; color:var(--accent); }
+.app.smini #addonNew { left:0; width:100%; text-align:center; font-size:9px; }
+
+.settingsPage { container-type: inline-size; }
+.settingsPage.hasSection { max-width: 1080px; }
+.settingsPage > .set { max-width: none; gap: 0; grid-template-columns: minmax(0,1fr); }
+.settingsPage .settingsHead, .settingsPage .set > details[open] > summary {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  gap: 12px;
+  align-items: center;
+  min-height: 68px;
+  padding-block: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid transparent;
+}
+.settingsHead h1, .settingsPage .set > details[open] > summary b {
+  font: 750 23px/1.25 system-ui, sans-serif;
+  text-align: start;
+  margin: 0;
+}
+.settingsPage .round, .settingsPage .categoryBack {
+  background: var(--hover);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.settingsPage .round svg { width: 22px; height: 22px; }
+.settingsPage .categoryBack { padding: 9px; }
+.settingsPage .set > details { border-radius: var(--r3); min-width: 0; }
+.settingsPage .set > details > summary, .settingsTools {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  list-style: none;
+  cursor: pointer;
+  gap: 16px;
+  padding: 14px 12px;
+  border-radius: var(--r3);
+  color: var(--text);
+}
+.settingsPage .set > details > summary::-webkit-details-marker { display: none; }
+.settingsPage .set > details:not([open]) > summary:hover, .settingsTools:hover,
+.settingsPage .round:hover, .settingsPage summary:hover .categoryBack { background: var(--panel); }
+.settingsPage summary:focus-visible, .settingsTools:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.settingsPage .categoryIcon { width: 26px; height: 26px; flex: none; }
+.settingsPage .categoryNext { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.settingsPage .categoryText { display: grid; min-width: 0; flex: 1; gap: 4px; line-height: 1.3; }
+.settingsPage .categoryText b { font-size: 16px; font-weight: 700; }
+.settingsPage .categoryText small {
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settingsPage.hasSection :is(.settingsHead, #settingsFilter),
+.settingsPage details:not([open]) > summary .categoryBack, .settingsTools .categoryBack,
+.settingsPage .set > details[open] > summary :is(.categoryIcon, .categoryNext, small) { display: none; }
+.settingsPage .set > details[open] > summary { padding-inline: 0; border-radius: 0; }
+#settingsFilter {
+  width: 100%;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 12px 16px;
+  margin: 2px 0 12px;
+  font: inherit;
+}
+.settingsPage .set > details > .sgrp {
+  background: transparent;
+  border-radius: 0;
+  grid-template-columns: minmax(0,1fr);
+  padding: 0 0 28px;
+  gap: 12px;
+}
+.settingsPage .sgrp > label {
+  min-height: 52px;
+  padding-block: 6px;
+  align-content: center;
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr);
+  font-size: 16px;
+  font-weight: 650;
+}
+.settingsPage .sgrp > label > select { min-width: 0; max-width: 100%; font: 14px/1.4 system-ui, sans-serif; }
+.settingsPage .sgrp > label:has(> input[type=number]) { grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+.settingsPage .sgrp > label .muted { font-size: 13px; font-weight: 400; }
+.settingsPage .sgrp > label.ck { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; }
+.settingsPage .sgrp > label.ck > .muted { grid-column: 1; }
+.settingsPage .sgrp > label.ck > input[type=checkbox] {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  appearance: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  padding: 3px;
+  background: color-mix(in srgb,var(--muted) 52%,transparent);
+  border-radius: 99px;
+  cursor: pointer;
+}
+.settingsPage .sgrp > label.ck > input::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0003;
+}
+.settingsPage .sgrp > label.ck > input:checked { background: var(--accent); }
+.settingsPage .sgrp > label.ck > input:checked::before { transform: translateX(20px); }
+.settingsPage .sgrp > label.ck > input:disabled { opacity: .55; cursor: default; }
+.settingsPage .sgrp > h4:first-child { border-top-color: transparent; }
+.settingsPage .sgrp > h4 {
+  margin: 12px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  color: var(--text);
+  font-size: 21px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.settingsPage .sgrp > label > input[type=range] { width: 100%; margin-inline: 0; accent-color: var(--accent); }
+.settingsPage .sgrp > label > input[type=number] {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: var(--r1); font: inherit; padding: 6px 10px; width: 100px;
+}
+
+@container (min-width: 860px) {
+  .settingsPage:not(.hasSection) > .set {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+  .settingsPage .set > details:not([open]), .settingsPage .settingsTools {
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  .settingsPage .set > details:not([open]) > summary, .settingsPage .settingsTools {
+    padding: 21px 20px;
+  }
+  .settingsPage .set > details:not([open]) > summary:hover, .settingsPage .settingsTools:hover {
+    background: var(--hover);
+  }
+}
+
+@keyframes settingsEnter {
+  from { opacity: 0; transform: translateX(var(--settings-offset, 16px)); }
+}
+@keyframes settingsSearch {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.look-anim .settingsPage > .set {
+    --settings-offset: -12px;
+    animation: settingsEnter .22s cubic-bezier(.2,.8,.2,1) backwards;
+  }
+  html.look-anim .settingsPage.hasSection > .set { animation: none; }
+  html.look-anim .settingsPage .set > details[open] {
+    --settings-offset: 16px;
+    animation: settingsEnter .24s cubic-bezier(.2,.8,.2,1) backwards;
+  }
+  html.look-anim #settingsFilter:not([hidden]) { animation: settingsSearch .18s ease-out backwards; }
+  html.look-anim .settingsPage :is(summary,.settingsTools,.categoryNext,.round,.categoryBack) {
+    transition: background-color .16s ease, transform .16s ease;
+  }
+  html.look-anim .settingsPage :is(summary,.settingsTools):hover .categoryNext { transform: translateX(4px); }
+  html.look-anim .settingsPage :is(summary,.settingsTools):active { transform: scale(.99); }
+  html.look-anim .settingsPage :is(.round,.categoryBack):active { transform: scale(.92); }
+  html.look-anim .settingsPage .sgrp > label.ck > input { transition: background-color .18s ease; }
+  html.look-anim .settingsPage .sgrp > label.ck > input::before {
+    transition: transform .2s cubic-bezier(.2,.8,.2,1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.look-anim #view > .settingsPage { animation: none; }
+}

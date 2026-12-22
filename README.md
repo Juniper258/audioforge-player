@@ -114,7 +114,7 @@ In **Settings → Library → Lyrics sources**, add folders of `.lrc` or `.txt` 
 
 ## Optional components
 
-- **Downloader**. Extract the separate downloader ZIP and put its `downloader/` folder next to `app/` in an installed copy on Linux or Windows. In a source checkout, put it next to `player-app`. Restart AudioForge to enable Downloads on the desktop and paired web player. `AF_DOWNLOADER_DIR` points to an optional alternative location. The player works independently of the add-on. The downloader's source and packaging instructions live with the add-on.
+- **Downloader**. Extract the separate downloader ZIP and put its `downloader/` folder next to `app/` in an installed copy on Linux or Windows. For the AppImage, put it in `${XDG_DATA_HOME:-~/.local/share}/audioforge-player/downloader`. In a source checkout, put it next to `player-app`. Restart AudioForge to enable Downloads on the desktop and paired web player. `AF_DOWNLOADER_DIR` points to an optional alternative location. The player works independently of the add-on. Settings → Updates shows the current add-on status. New installations display a New badge until Downloads is opened. The downloader's source and packaging instructions live with the add-on.
 - **Audio analysis**. The optional analyzer uses a Python 3.12 environment at `analyzer-venv/` with `essentia-tensorflow` and model files in the data directory. Run `python scripts/download-analyzer-models.py` to review the model license and install the optional files. Analysis supplies filters such as mood, energy, and vocals.
 - **Online services**. Scrobbling, lyrics translation, and provider downloads depend on the relevant service and may require credentials.
 
@@ -269,7 +269,7 @@ Python modules placed in `<data folder>/extensions/` are loaded at startup (`~/.
 
 
 An extra extension ;)
-https://drive.google.com/drive/folders/1kQFOLvi0XUtJep4fuUVIV-374Hik-Q_E
+https://drive.google.com/drive/folders/1kQFOLvi0XUtJep4fuUVIV-374Hik-Q_E?usp=sharing
 
 ### Playback and library options
 
@@ -280,3 +280,11 @@ Appearance includes light and dark palettes and a mini player gallery. Compatibl
 The phone player shares display, sorting, playback and lyrics preferences through the paired server. Changes apply when the page reloads on another device. The sleep timer runs in the playing browser. A suspended browser can delay the timer.
 
 Desktop settings are grouped into expandable sections. In full-screen lyrics, the controls below the cover include playback speed, sleep timer, audio output and, in the desktop app, the mini player.
+
+### Optional Mornye download extensions
+
+Install the matching downloader add-on. Extract trusted JavaScript providers only into separate folders under `~/.mornye/extensions` or `MORNYE_EXT_DIR`. They execute local code. A valid user extension overrides a bundled one with the same name. If Download warns that Mornye is unavailable, reinstall the add-on or run `python -m pip install -r requirements.txt` in the downloader's dedicated environment. Verify accounts in Mornye separately. Automatic downloads try YouTube last, which may return lossy audio.
+
+### Extensiones de descarga de Mornye
+
+Instala el complemento de descarga de la misma versión. Coloca cada extensión JavaScript de confianza en su propia carpeta en `~/.mornye/extensions` o `MORNYE_EXT_DIR`. Ejecutan código local. Si dos tienen el mismo nombre, prevalece la copia válida del usuario. Si Descargas avisa que falta Mornye, reinstala el complemento o ejecuta `python -m pip install -r requirements.txt` en el entorno exclusivo del descargador. Verifica las cuentas en Mornye por separado. YouTube es el último recurso y puede entregar audio con pérdida.

@@ -2,6 +2,7 @@
 <html lang="en" class="theme-app">
 <head>
 <script src="i18n.js"></script>
+<link rel="stylesheet" href="download-quality.css">
 <script src="download-quality.js"></script>
 <script src="m3u.js"></script>
 <script src="player-controls.js"></script>
@@ -213,6 +214,14 @@ input[type=search]:focus{ box-shadow:0 0 0 2px var(--accent); }
 .pill:active{ background:#2c2c2c; }
 .pill small{ font-size:11px; font-weight:400; color:var(--accent); }
 .pill.go{ background:var(--accent); color:var(--ppicon); }
+.row.miss .a { color: var(--muted); }
+.row.miss .tx .b, .row.miss .num, .row.miss .d { opacity: .55; }
+.row.miss { color: var(--muted); }
+.row.miss .dlB { flex: none; width: 32px; display: grid; place-items: center; color: var(--accent); }
+.row.miss .dlB svg { width: 18px; height: 18px; }
+.row.miss:disabled { opacity: .5; }
+.row.miss.all .a { color: var(--accent); font-weight: 600; }
+#albumComplete { width:100%; margin:8px 0; min-height:44px; }
 .pill[disabled]{ opacity:.4; }
 
 #lyr{ background:var(--accentdk); max-width:none; min-height:100dvh; padding-bottom:calc(170px + env(safe-area-inset-bottom)); }
@@ -255,9 +264,6 @@ input[type=search]:focus{ box-shadow:0 0 0 2px var(--accent); }
 .dlcard img{ width:72px; height:72px; border-radius:6px; object-fit:cover; background:#2a2a2a; flex:none; }
 .dlcard .k{ font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
 .dlcard h2{ font-size:18px; margin:2px 0; }
-#dlQualityForm, #dlQualityForm label{ display:grid; gap:8px; }
-#dlQualityForm select{ max-width:100%; background:var(--card); color:var(--text); padding:8px; border-radius:8px; }
-#dlQualityForm .btn{ justify-self:start; }
 .dlbar{ display:flex; align-items:center; gap:10px; margin:6px 0; }
 .dlbar label{ flex:1; font-size:14px; color:var(--muted); display:flex; align-items:center; gap:8px; }
 .dlbar .pill{ flex:none; min-height:44px; padding:6px 18px; }
@@ -1059,6 +1065,18 @@ html.theme-app:not(.desk, [data-libview="list"])[data-libtab="albums"] #libSortR
 
 html.theme-app #set .ap { margin-block: 8px; }
 
+.albCount {
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, .18);
+  font-size: 11px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.albCount.part { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent); }
+
 html.theme-app #set .ap-row {
   display: flex;
   align-items: center;
@@ -1258,7 +1276,6 @@ html.theme-app #set .shead2 {
   padding: calc(10px + env(safe-area-inset-top))
     max(var(--gutter), env(safe-area-inset-right)) 10px
     max(var(--gutter), env(safe-area-inset-left));
-  border-bottom: 1px solid var(--set-divider);
   background: var(--bg);
 }
 
@@ -1401,6 +1418,8 @@ html.theme-app #set .set-h:not(.spage > :first-child, .spage > .set-pick:first-c
   border-top: 1px solid var(--set-divider);
   content: "";
 }
+
+html.theme-app #set .spage > .set-h:first-of-type::before { display: none; }
 
 html.theme-app #set .spage :is(.set-d, small.d) {
   display: -webkit-box;
@@ -1712,6 +1731,12 @@ html.theme-app img:is([src=""], :not([src])) { opacity: 0; }
 
 html.theme-app .spage:is(.in, .back) {
   animation: var(--fade-name, spPage) var(--fade-time, .26s) var(--motion-ease) both;
+}
+
+html.theme-app #setFindBox:not([hidden]) { animation: spFade .16s ease-out backwards; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html.theme-app:not([data-anim="reduced"]) #set .scat > svg:last-child { transition: transform .16s ease; }
+  html.theme-app:not([data-anim="reduced"]):not([data-anim="off"]) #set .scat:hover > svg:last-child { transform: translateX(4px); }
 }
 
 html.theme-app .spage.in { --page-offset: 28px; }
@@ -2253,6 +2278,22 @@ html.theme-app.desk #lyr .top {
 
 html.theme-app.desk :is(#pickbar, #connbar) { left: var(--main-left); }
 
+html.desk #devBtn {
+  position: fixed;
+  right: 18px;
+  bottom: 100px;
+  z-index: 8;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--card, #202126);
+  color: var(--text, #fff);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .4);
+}
+
+html.desk #devBtn svg { width: 20px; height: 20px; }
+html.desk #devBtn.on { color: var(--accent); }
+
 html.theme-app.desk #dbar {
   position: fixed;
   inset: auto 0 0;
@@ -2483,7 +2524,6 @@ html.desk #topNotices { left: auto; width: 380px; }
 #sleepSheet { width:min(90vw,380px); border:0; padding:22px; border-radius:20px; background:var(--panel,#202126); color:var(--text,white); }
 #sleepSheet::backdrop { background:#0009; }
 #sleepChoices button { display:block; color:inherit; padding:13px 0; width:100%; text-align:left; }
-#albumEnd:not([hidden]) { display:flex; gap:8px; align-items:center; padding:12px 0; }
 html:not(.desk) #lyr #lines:not(.plain) p:not(.cur) { color:#ffffff73; }
 html:not(.desk) #lyr #lines p.cur { color:white; }
 </style>
@@ -2517,7 +2557,6 @@ html:not(.desk) #lyr #lines p.cur { color:white; }
   <div class="top ltop"><button class="icon" data-back aria-label="Back"><svg class="li" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="search lfind" id="listFind" hidden><svg class="li" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" id="listFilter" placeholder="Search in this list" autocomplete="off" enterkeyhint="search"></div><span class="sp"></span><button class="heart" id="listFav" hidden aria-label="Favorite albums"></button><button class="icon" id="listShare" hidden aria-label="Share album"><svg class="li" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 21H4"/></svg></button><button class="icon" id="listEdit" hidden aria-label="Edit playlist"><svg class="li" viewBox="0 0 24 24"><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L4 16v4h4z"/><path d="m14.5 5.5 4 4"/></svg></button></div>
   <div class="lhero2" id="listHero" hidden><img id="listCover" alt=""></div>
   <div class="lmeta"><h1 id="listName"></h1><div class="lhk" id="listKind" hidden></div></div>
-  <label id="albumEnd" hidden><input type="checkbox" id="endCheck"><span data-i18n>Stop when the album ends</span></label>
   <div class="lhead"><span class="grow" id="listInfo"></span><button class="tog" id="listAdd" aria-label="Add to playlist…"><svg class="li" viewBox="0 0 24 24"><path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/></svg></button><button class="tog" id="shufAll" aria-label="Shuffle"><svg class="li" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg></button><button class="bigplay" id="playAll" aria-label="Play"><svg class="ic-play li luf" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg><svg class="ic-pause li luf" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg></button></div>
   <div id="listBody"></div>
   <p class="muted" id="albumDate" hidden></p>
@@ -2902,8 +2941,22 @@ applyI18n();
     var c = navigator.connection;
     return c && c.type ? (c.type === "cellular" ? "mobile" : "wifi") : LAN ? "wifi" : "mobile";
   }
+  var slowUntil = 0;
+  function noteSlowPlayback() {
+    slowUntil = Date.now() + 120000;
+  }
+  function weakSignal() {
+    const c = navigator.connection;
+    return Date.now() < slowUntil || !!(c && (c.saveData || ["slow-2g","2g"].includes(c.effectiveType)
+      || (c.downlink > 0 && c.downlink < .45)));
+  }
   function quality() {
-    return store.get(netKind() === "mobile" ? "af_qm" : "af_qw") || store.get("af_q") || "small";
+    const selected = store.get(netKind() === "mobile" ? "af_qm" : "af_qw") || store.get("af_q");
+    if ((!selected || selected === "auto") && weakSignal()) return "low";
+    return selected || "small";
+  }
+  function streamKbps() {
+    return quality() === "low" ? 96 : 192;
   }
   function small(t) {
     var q = quality(), f = (t.fmt || "").toUpperCase();
@@ -2945,7 +2998,7 @@ applyI18n();
   var SORTS = {
     playlists: [["custom", "As on the PC"], ["name", "Name"], ["recent", "Recently created"], ["size", "Most songs"]],
     favalbums: [["custom", "As saved"], ["name", "Name"], ["artist", "Artist"]],
-    albums: [["name", "Name"], ["artist", "Artist"], ["year", "Year"], ["recent", "Recently added"], ["count", "Most songs"], ["plays", "Most played"]],
+    albums: [["name", "Name"], ["artist", "Artist"], ["year", "Year"], ["recent", "Recently added"], ["complete", "Most complete"], ["count", "Most songs"], ["plays", "Most played"]],
     artists: [["count", "Most songs"], ["name", "Name"], ["plays", "Most played"], ["recent", "Recently added"]],
     genres: [["count", "Most songs"], ["name", "Name"]],
     songs: [["name", "Title"], ["artist", "Artist"], ["album", "Album"], ["year", "Year"], ["recent", "Recently added"], ["plays", "Most played"], ["duration", "Longest"]]
@@ -2965,7 +3018,7 @@ applyI18n();
   function libRow(kind, x, i) {
     var st = ' style="--i:' + Math.min(i, 14) + '"';
     if (kind === "pl") return '<button class="row fade"' + st + ' data-pl="' + x.id + '" data-name="' + esc(x.name) + '"><img class="art" loading="lazy" src="' + cov(x.cover) + '" alt=""><span class="tx"><div class="a">' + esc(x.name) + '</div><div class="b">' + esc(t("Playlist") + " · " + pl(x.n, "{n} song", "{n} songs")) + "</div></span></button>";
-    if (kind === "al") return '<div class="row fade"' + st + ' data-al="' + esc(x.name) + '" data-ar="' + esc(x.artist) + '"><img class="art" loading="lazy" src="' + cov(x.cover) + '" alt=""><span class="tx"><div class="a">' + esc(x.name) + '</div><div class="b">' + esc([x.artist, x.year].filter(Boolean).join(" · ")) + "</div></span>" +
+    if (kind === "al") return '<div class="row fade"' + st + ' data-al="' + esc(x.name) + '" data-ar="' + esc(x.artist) + '"><img class="art" loading="lazy" src="' + cov(x.cover) + '" alt=""><span class="tx"><div class="a">' + esc(x.name) + '</div><div class="b">' + esc([x.artist, x.year].filter(Boolean).join(" · ")) + (x.total ? ' · <span class="albCount' + (x.total > x.n ? " part" : "") + '">' + x.n + "/" + x.total + "</span>" : "") + "</div></span>" +
       '<button class="heart' + (x.fav ? " on" : "") + '" data-heart="1" aria-label="' + esc(t("Favorite albums")) + '">' + (x.fav ? HEART_ON : HEART_OFF) + "</button></div>";
     if (kind === "ar") return '<button class="row fade"' + st + ' data-artist="' + esc(x.name) + '"><img class="art round" loading="lazy" src="' + cov(x.cover) + '" alt=""><span class="tx"><div class="a">' + esc(x.name) + '</div><div class="b">' + esc(t("Artist") + " · " + pl(x.n, "{n} song", "{n} songs")) + "</div></span></button>";
     if (kind === "ge") return '<button class="row fade"' + st + ' data-genre="' + esc(x.name) + '"><img class="art" loading="lazy" src="' + cov(x.cover) + '" alt=""><span class="tx"><div class="a">' + esc(x.name) + '</div><div class="b">' + esc(pl(x.n, "{n} song", "{n} songs")) + "</div></span></button>";
@@ -3088,8 +3141,6 @@ applyI18n();
     var am = /type=album&name=([^&]*)&artist=([^&]*)/.exec(qs);
     listCtx.album = am ? { name: decodeURIComponent(am[1]), artist: decodeURIComponent(am[2]) } : null;
     $("#albumDate").hidden = true;
-    $("#albumEnd").hidden = !listCtx.album;
-    $("#endCheck").checked = false;
     $("#listFav").hidden = true; $("#listShare").hidden = !(listCtx.album || listCtx.pid);
     if (listCtx.album) api("api/l/favalbum?name=" + am[1] + "&artist=" + am[2]).then(function (r) { heartBtn($("#listFav"), r.fav); $("#listFav").hidden = false; }).catch(function () {});
     stopListObservers();
@@ -3115,9 +3166,90 @@ applyI18n();
     listCtx = {}; $("#listEdit").hidden = true; $("#listFav").hidden = true; $("#listShare").hidden = true;
     listName = name; $("#listName").textContent = name; show("list"); fillList(rows);
   }
+  var missData = [], missShow = [], listIdx = [], dlPending = new Set(), dlFails = 0;
+  function albumMissingUrl() { return "api/l/dl/album?" + new URLSearchParams(listCtx.album); }
+  function missingIds() { return missData.filter(function (m) { return !dlPending.has(m.deezer_id); }).map(function (m) { return m.deezer_id; }); }
+  function loadMissing() {
+    missData = []; missShow = [];
+    if (!listCtx.album || !downloaderAvailable()) return;
+    var key = openKey, url = albumMissingUrl();
+    api(url).then(function (album) {
+      if (key !== openKey || !listCtx.album) return;
+      var ids = new Set(album.tracks.map(function (x) { return x.deezer_id; }));
+      dlPending.forEach(function (id) { if (!ids.has(id)) dlPending.delete(id); });
+      (album.active || []).forEach(function (id) { dlPending.add(id); });
+      missData = album.tracks.filter(function (x) { return !x.have && x.deezer_id; });
+      missShow = missData.slice();
+      paintRows(listIdx);
+      if (dlPending.size) setTimeout(pollMissing, 4000);
+    }).catch(function (err) { console.warn(err.message); });
+  }
+  function rowMiss(m, k) {
+    var busy = dlPending.has(m.deezer_id);
+    return '<button class="row fade miss" data-dl="' + esc(m.deezer_id) + '"' + (busy ? " disabled" : "") + ' title="' + esc(t("Download") + " · " + m.title) + '" style="--i:' + Math.min(k, 14) + '"><span class="num">' + esc(m.n) +
+      '</span><span class="tx"><div class="a">' + esc(m.title) + '</div><div class="b">' + esc(m.artist || "") + "</div></span>" +
+      (m.duration ? '<span class="d">' + fmt(m.duration) + "</span>" : "") +
+      '<span class="dlB"><svg class="li" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 16v4h16v-4"/></svg></span></button>';
+  }
+  function rowMissAll() {
+    var left = missingIds().length, busy = dlPending.size;
+    return '<button class="row fade miss all" data-all="1"' + (busy && !left ? " disabled" : "") + '><span class="num"></span><span class="tx"><div class="a">' +
+      esc(busy ? pl(busy, "Downloading {n} song", "Downloading {n} songs") : t("Download the rest")) + '</div><div class="b">' +
+      esc(pl(left, "{n} missing song", "{n} missing songs")) + '</div></span><span class="dlB"><svg class="li" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 16v4h16v-4"/></svg></span></button>';
+  }
+  function updateMissing() {
+    document.querySelectorAll("#listBody .row.miss[data-dl]").forEach(function (row) { row.disabled = dlPending.has(+row.dataset.dl); });
+    var all = document.querySelector("#listBody .row.miss.all");
+    if (all) {
+      var left = missingIds().length, busy = dlPending.size;
+      all.disabled = !left && !!busy;
+      all.querySelector(".a").textContent = busy ? pl(busy, "Downloading {n} song", "Downloading {n} songs") : t("Download the rest");
+      all.querySelector(".b").textContent = pl(left, "{n} missing song", "{n} missing songs");
+    }
+  }
+  function downloadMissing(ids) {
+    if (!listCtx.album) return;
+    ids = ids.filter(function (id) { return !dlPending.has(id); });
+    if (!ids.length) return;
+    var key = openKey, url = albumMissingUrl();
+    ids.forEach(function (id) { dlPending.add(id); });
+    updateMissing();
+    api(url, ids).then(function (queued) {
+      if (key !== openKey) return;
+      if (!queued.length) { pollMissing(); return; }
+      toast(t("{n} songs added to the download queue", { n: queued.length }));
+      setTimeout(pollMissing, 4000);
+    }).catch(function () {
+      ids.forEach(function (id) { dlPending.delete(id); });
+      updateMissing();
+      toast(t("Download failed"));
+    });
+  }
+  function pollMissing() {
+    var ids = Array.from(dlPending);
+    if (!ids.length || !listCtx.album) return;
+    var key = openKey;
+    api("api/l/dl/album/status", ids).then(function (states) {
+      if (key !== openKey) return;
+      dlFails = 0;
+      var done = 0;
+      ids.forEach(function (id) {
+        if (states[id] === "done") { dlPending.delete(id); done++; }
+        else if (states[id] === "error" || states[id] === "not_found") dlPending.delete(id);
+      });
+      updateMissing();
+      if (dlPending.size) { setTimeout(pollMissing, 4000); return; }
+      if (done) api("api/l/tracks?" + key.slice(5)).then(function (fresh) { if (key === openKey) fillList(fresh); }).catch(function () {});
+      else toast(t("Download failed"));
+    }).catch(function () {
+      if (!dlPending.size) return;
+      if (++dlFails >= 3) { dlFails = 0; toast(t("Could not check download status")); return; }
+      setTimeout(pollMissing, 4000);
+    });
+  }
   function fillList(rows) {
     listData = rows; listVis = rows;
-    if (listCtx.album && sleep.album && rows.length) $("#endCheck").checked = rows.every(row => sleep.album.has(row.id));
+    loadMissing();
     var secs = rows.reduce(function (a, r) { return a + (r.duration || 0); }, 0), inAlbum = !!listCtx.album;
     $("#listInfo").textContent = pl(rows.length, "{n} song", "{n} songs") + " · " + durTxt(secs);
     const footer = $("#albumDate");
@@ -3162,17 +3294,27 @@ applyI18n();
   }
   function paintRows(idx) {
     var rows = listData, inAlbum = !!listCtx.album;
+    listIdx = idx;
     listVis = idx.map(function (i) { return rows[i]; });
+    var entries = idx.map(function (i) { return { i: i, n: +rows[i].track || 0 }; });
+    if (inAlbum && missShow.length) {
+      missShow.forEach(function (m) { entries.push({ m: m, n: +m.n || 0 }); });
+      entries.push({ all: true, n: 1e9 });
+      entries.sort(function (a, b) { return (a.n || 1e9) - (b.n || 1e9); });
+    }
     stopListObservers();
     coverObs = observeListCovers();
     var body = $("#listBody");
-    body.innerHTML = idx.length ? "" : '<div class="muted">' + esc(t("No songs")) + "</div>";
+    body.innerHTML = entries.length ? "" : '<div class="muted">' + esc(t("No songs")) + "</div>";
     var shown = 0, gen = listGen;
     var chunk = function () {
       if (gen !== listGen) return;
       var sent = $("#listBody").querySelector(".sentinel"); if (sent) sent.remove();
-      var end = Math.min(idx.length, shown + 60), h = "";
-      for (var k = shown; k < end; k++) { var i = idx[k]; h += rowSong(rows[i], i, cur() && cur().id === rows[i].id, inAlbum, true); }
+      var end = Math.min(entries.length, shown + 60), h = "";
+      for (var k = shown; k < end; k++) {
+        var e = entries[k];
+        h += e.all ? rowMissAll() : e.m ? rowMiss(e.m, k) : rowSong(rows[e.i], e.i, cur() && cur().id === rows[e.i].id, inAlbum, true);
+      }
       body.insertAdjacentHTML("beforeend", h);
       for (var j = shown; j < end; j++) {
         var img = body.children[j].querySelector("img[data-cover]");
@@ -3180,7 +3322,7 @@ applyI18n();
       }
       shown = end;
       unfade($("#listBody"));
-      if (shown < idx.length) {
+      if (shown < entries.length) {
         $("#listBody").insertAdjacentHTML("beforeend", '<div class="sentinel"></div>');
         listObs.observe($("#listBody").querySelector(".sentinel"));
       }
@@ -3195,6 +3337,7 @@ applyI18n();
     lfTimer = setTimeout(function () {
       var p = searchCmd.parse(v), w = p.words, idx = [];
       listData.forEach(function (r, i) { if (searchCmd.match(p, r)) idx.push(i); });
+      missShow = missData.filter(function (m) { return searchCmd.match(p, { title: m.title, artist: m.artist || "", album: m.album || "" }); });
       paintRows(idx);
       $("#listInfo").textContent = w.length ? pl(idx.length, "{n} song", "{n} songs") + " · “" + v.trim() + "”" : pl(listData.length, "{n} song", "{n} songs") + " · " + durTxt(listData.reduce(function (a, r) { return a + (r.duration || 0); }, 0));
     }, 150);
@@ -3209,7 +3352,13 @@ applyI18n();
     var r = box.querySelectorAll(".row.fade");
     for (var k = 14; k < r.length; k++) r[k].classList.remove("fade");
   }
-  $("#listBody").onclick = function (ev) { var b = ev.target.closest(".row"); if (b) playList(listData, +b.dataset.i, false); };
+  $("#listBody").onclick = function (ev) {
+    var b = ev.target.closest(".row");
+    if (!b) return;
+    if (b.hasAttribute("data-all")) { downloadMissing(missingIds()); return; }
+    if (b.dataset.dl) { downloadMissing([+b.dataset.dl]); return; }
+    if (b.dataset.i !== undefined) playList(listData, +b.dataset.i, false);
+  };
   function bigPlay(rows, shuffle) {
     if (cur() && S.ctxKey === openKey) { toggle(); return; }
     if (rows.length) playList(rows, shuffle ? -1 : 0, !!shuffle);
@@ -3305,9 +3454,9 @@ applyI18n();
     S.pos = S.shuffle ? 0 : Math.max(0, keepIdx);
   }
   var openKey = "";
-  function playList(rows, idx, shuffle) {
-    if (sleep.album && !rows.some(row => sleep.album.has(row.id))) sleep.album = null;
-    S.ctxKey = openKey;
+  function playList(rows, idx, shuffle, key = openKey) {
+    if (S.ctxKey !== key) sleep.context = null;
+    S.ctxKey = key;
     S.queue = rows.slice(); S.ctx = listName; S.shuffle = listCtx.album && openKey.indexOf("list:") === 0 ? !!shuffle : (shuffle || S.shuffle);
     setOrder(shuffle ? -1 : idx);
     load(true); show("now");
@@ -3320,6 +3469,7 @@ applyI18n();
     au.loop = false;
     lastT = at > 0 ? at : 0; ownSeek = Date.now();
     var tk = cur(); if (!tk) return;
+    qualLabel();
     if (STREAM) s2load(autoplay, lastT, cont);
     else {
     S.pending = lastT || null;
@@ -3355,7 +3505,7 @@ applyI18n();
   au.addEventListener("timeupdate", function () { npSend(false); });
   var warmFor = null;
   au.addEventListener("timeupdate", function () {
-    if (STREAM || S.soft || !(au.duration > 0) || au.duration - au.currentTime > 15) return;
+    if (STREAM || S.soft || !(au.duration > 0) || au.duration - au.currentTime > 15 || weakSignal()) return;
     var nx = S.queue[S.order[S.pos + 1]]; if (!nx || warmFor === nx.id) return;
     warmFor = nx.id; plog("warm", { nx: nx.id });
     var u = audioUrl(nx), hd = { Range: "bytes=0-524287" };
@@ -3483,7 +3633,7 @@ applyI18n();
     s2.base = -(at || 0); s2.lastRaw = 0;
     s2.token = Math.max(Date.now(), s2.token + 1);
     wd.n = 0; wd.t = 0;
-    au.src = "api/l/stream2?c=" + s2.token + (i != null ? "&i=" + i + "&at=" + (at || 0).toFixed(1) : "") +
+    au.src = "api/l/stream2?c=" + s2.token + "&kbps=" + streamKbps() + (i != null ? "&i=" + i + "&at=" + (at || 0).toFixed(1) : "") +
       (skip != null ? "&skip=" + skip + "&at=" + (at || 0).toFixed(1) + (t != null ? "&t=" + t.toFixed(1) : "") : "") + (K ? "&k=" + encodeURIComponent(K) : "");
     playAudio();
   }
@@ -3658,6 +3808,7 @@ applyI18n();
       if (!current()) return;
       recovery.timer = 0;
       if (!stalled()) return;
+      if (reason === "stall") { noteSlowPlayback(); qualLabel(); }
       if (s2.ack !== revision || s2rev() !== revision || !state || String(state.tok) !== String(s2.token) ||
           !state.track || S.order[state.index] == null || S.queue[S.order[state.index]].id !== state.track.id) state = null;
       if (reason === "ended" && state && state.eof === true && state.n === S.order.length && state.index === state.n - 1 &&
@@ -3691,7 +3842,7 @@ applyI18n();
     if (!S.want || S.soft || !au.ended) return;
     if (STREAM) recoverAudioError(s2ended);
     else if ((Number.isFinite(au.duration) ? au.duration : (cur() && cur().duration)) - au.currentTime > 2) recoverAudioError();
-    else go(1);
+    else if (!stopAtBoundary()) go(1);
   });
 
   async function recoverAudioError(onHealthy) {
@@ -3726,14 +3877,22 @@ applyI18n();
       });
     }
   } catch (e) {}
-  var wd = { t: -1, n: 0, tick: 0, grace: 0 };
+  var wd = { t: -1, n: 0, tick: 0, grace: 0, progress: 0 };
+  // A slow but advancing initial buffer should not be discarded on a timer.
+  au.addEventListener("progress", function () {
+    if (!au.buffered.length) return;
+    const end = au.buffered.end(au.buffered.length - 1);
+    if (end > (wd.bufferEnd || 0)) wd.progress = Date.now();
+    wd.bufferEnd = end;
+  });
+  au.addEventListener("loadstart", function () { wd.bufferEnd = wd.progress = wd.n = 0; });
   setInterval(function () {
     var now = Date.now(), gap = now - wd.tick, raw = s2raw();
     wd.tick = now;
     if (gap > 3000 || now < wd.grace || !S.want || S.soft || au.seeking || au.ended || au.error || !au.getAttribute("src")) wd.n = 0;
     else wd.n = Math.abs(raw - wd.t) < 0.05 ? wd.n + 1 : 0;
     wd.t = raw;
-    if (wd.n >= 4 && !au.paused) retryAudio("stall");
+    if (wd.n >= 4 && !au.paused && now - wd.progress > 2500) retryAudio("stall");
   }, 1000);
   function recoverPause() {
     var src = au.src, version = recovery.version;
@@ -3939,8 +4098,9 @@ applyI18n();
     if (au.ended && s2on()) { s2ended(); return; }
     playAudio();
   }
-  const sleep = {until:0, track:null, timer:null, album:null};
+  const sleep = {until:0, track:null, timer:null, context:null};
   function armSleep(minutes) {
+    sleep.context = null;
     clearTimeout(sleep.timer);
     sleep.track = minutes === -1 ? cur()?.id : null;
     sleep.until = minutes > 0 ? Date.now()+minutes*60000 : 0;
@@ -3948,17 +4108,14 @@ applyI18n();
   }
   function stopPhone() {
     armSleep(0);
-    if (!isPaused()) userPause();
+    if (!isPaused() || au.ended) userPause();
+    save();
   }
   function stopAtBoundary() {
-    if (!cur() || !S.want || isPaused()) return false;
+    if (!cur() || !S.want || (isPaused() && !au.ended)) return false;
     const next = S.queue[S.order[S.pos+1]];
-    const albumEnd = sleep.album?.has(cur().id) && !sleep.album.has(next?.id);
-    if (!albumEnd && sleep.track !== cur().id) return false;
-    if (albumEnd) {
-      sleep.album = null;
-      $("#endCheck").checked = false;
-    }
+    const end = sleep.context?.has(cur().id) && !sleep.context.has(next?.id);
+    if (!end && sleep.track !== cur().id) return false;
     stopPhone();
     return true;
   }
@@ -3969,13 +4126,32 @@ applyI18n();
       const b = document.createElement("button");
       b.dataset.minutes = n; b.className = "mi";
       b.textContent = n === -1 ? t("When this song ends") : n ? t("In {n} minutes",{n}) : t("Cancel timer");
-      b.onclick = () => { armSleep(n); sheet.close(); };
+      b.onclick = () => { armSleep(n); save(); sheet.close(); };
       choices.appendChild(b);
+    }
+    const key = S.ctxKey || "";
+    const type = key.startsWith("list:") ? new URLSearchParams(key.slice(5)).get("type") : "";
+    const label = type === "album" ? t("When the album ends") : contextTimerLabel(t, type, S.ctx);
+    if (label && cur()) {
+      const b = document.createElement("button");
+      b.dataset.context = type;
+      b.className = "mi";
+      b.setAttribute("role","checkbox");
+      b.setAttribute("aria-checked",String(!!sleep.context));
+      b.textContent = (sleep.context ? "✓ " : "") + label;
+      b.onclick = () => {
+        sheet.close();
+        if (key !== S.ctxKey) return;
+        const enable = !sleep.context;
+        armSleep(0);
+        if (enable) sleep.context = new Set(S.queue.map(track => track.id));
+        save();
+      };
+      choices.lastElementChild.before(b);
     }
     sheet.querySelector(".pill").onclick = () => sheet.close();
     sheet.showModal();
   }
-  $("#endCheck").onchange = e => { sleep.album = e.target.checked ? new Set(listData.map(x => x.id)) : null; };
   $("#pp").onclick = toggle;
   var HOLD_STEP = 10, HOLD_AFTER = 450, HOLD_EVERY = 300;
   function holdSkip(btn, d, tap) {
@@ -4028,12 +4204,14 @@ applyI18n();
     host.hidden = !host.hidden;
     if (host.hidden) return;
     try {
-      host.innerHTML = window.downloadQualityForm(t, await api("api/l/dl/config"));
+      const options = await api("api/l/dl/config");
+      host.innerHTML = window.downloadQualityForm(t, options);
       var form = host.querySelector("form");
+      window.bindDownloadProviders(form, t, options);
       form.onsubmit = async function (ev) {
         ev.preventDefault();
         try {
-          await api("api/l/dl/config", Object.fromEntries(new FormData(form)), "PUT");
+          await api("api/l/dl/config", window.downloadOptionsData(form), "PUT");
           toast(t("Saved"));
         } catch (e) { toast(t("Could not save download settings.")); }
       };
@@ -4136,6 +4314,8 @@ applyI18n();
         return '<div class="job">' + (j.cover ? '<img src="' + esc(j.cover) + '" alt="">' : "") + '<div class="tx"><div class="a">' + esc(j.name || "") +
           '</div><div class="b">' + esc(j.done ? t("Done") + " · " + t("{ok} of {n}", { ok: j.ok, n: j.total }) + (j.failed ? " · " + t("{n} failed", { n: j.failed }) : "")
             : t("{ok} of {n}", { ok: j.ok, n: j.total }) + (now ? " · " + now : "")) +
+          (j.using_youtube ? " · " + esc(t("Using YouTube fallback")) : "") +
+          (j.youtube ? " · YouTube × " + Number(j.youtube) : "") +
           '</div>' + (j.done ? "" : '<div class="bar"><i style="width:' + pc + '%"></i></div>') + "</div></div>";
       }).join("");
       if (!$("#dl").hidden && J.some(function (j) { return !j.done; })) dlTimer = setTimeout(dlJobs, 4000);
@@ -4175,7 +4355,7 @@ applyI18n();
     h += mi("pladd", "plAdd", t("Add to playlist…"));
     if (cur()?.id === tk.id) {
       const label = sleep.until ? t("Sleep: {m} min left", {m:Math.max(1,Math.ceil((sleep.until-Date.now())/60000))}) : t("Sleep timer");
-      h += mi("sleep", "moon", label, sleep.until || sleep.track ? " on" : "");
+      h += mi("sleep", "moon", label, sleep.until || sleep.track || sleep.context ? " on" : "");
     }
     if (MN.pid) h += mi("pldel", "plAdd", t("Remove from this playlist"));
     if (MN.qk != null && MN.qk !== S.pos) h += mi("qdel", "remove", t("Remove from queue"));
@@ -4197,7 +4377,7 @@ applyI18n();
   function closeMenu() { $("#menuDlg").hidden = true; }
   $("#menuDlg").onclick = function (ev) { if (ev.target.id === "menuDlg") closeMenu(); };
   function enqueue(tk, next) {
-    if (!cur()) { listName = ""; playList([tk], 0, false); S.ctxKey = "one:" + tk.id; paintPP(); return; }
+    if (!cur()) { listName = ""; playList([tk], 0, false, "one:" + tk.id); paintPP(); return; }
     S.queue.push(tk);
     var idx = S.queue.length - 1;
     if (next) S.order.splice(S.pos + 1, 0, idx); else S.order.push(idx);
@@ -4240,7 +4420,7 @@ applyI18n();
       else prompt(t("Copy"),value);
       return;
     }
-    if (act === "play") { closeMenu(); listName = tk.album || ""; playList([tk], 0, false); S.ctxKey = "one:" + tk.id; paintPP(); }
+    if (act === "play") { closeMenu(); listName = tk.album || ""; playList([tk], 0, false, "one:" + tk.id); paintPP(); }
     else if (act === "next") { enqueue(tk, true); closeMenu(); toast(t("Will play next")); }
     else if (act === "queue") { enqueue(tk, false); closeMenu(); toast(t("Added to queue")); }
     else if (act === "like") {
@@ -4352,6 +4532,12 @@ applyI18n();
   document.addEventListener("pointerup", lpCancel);
   document.addEventListener("pointercancel", lpCancel);
   document.addEventListener("contextmenu", function (ev) {
+    if (ev.target.closest("#lyr")) {
+      // Song name in the lyrics view: same menu as song rows. Lyrics text keeps the browser menu.
+      if (!ev.target.closest(".lhero") || !cur()) return;
+      ev.preventDefault(); lpCancel(); lpFired = Date.now(); openMenu(cur(), {});
+      return;
+    }
     var r = ev.target.closest(".row"); var info = r && rowTrack(r); if (!info || !info.tk) return;
     ev.preventDefault(); lpCancel(); lpFired = Date.now(); openMenu(info.tk, info);
   });
@@ -4461,6 +4647,7 @@ applyI18n();
     var p = cx.pc, k = p ? PC.tracks.map(function (x) { return x.id; }).indexOf(p.id) : -1;
     var pos = k >= 0 ? p.pos + (p.paused ? 0 : (Date.now() - cx.at) / 1000) : PC.pos + (PC.paused ? 0 : (Date.now() - PC.at) / 1000);
     S.queue = PC.tracks.slice(Math.max(k, 0)); S.order = S.queue.map(function (_, i) { return i; }); S.pos = 0;
+    sleep.context = null;
     S.shuffle = false; S.ctx = PC.label || t("From the PC"); S.ctxKey = "pc";
     load(true, pos);
     $("#devDlg").hidden = true; show("now");
@@ -4725,7 +4912,7 @@ applyI18n();
     var next = S.queue[S.order[S.pos + 1]] || (S.repeat && S.queue[S.order[0]]);
     lyCover.preload(next ? next.cover : null);
     var at = S.soft ? S.soft.pos : S.pending != null ? S.pending : au.currentTime || 0;
-    store.set("af_listen", { q: S.queue, o: S.order, p: S.pos, sh: S.shuffle, rp: S.repeat, c: S.ctx, ck: S.ctxKey || "", at: at });
+    store.set("af_listen", { q: S.queue, o: S.order, p: S.pos, sh: S.shuffle, rp: S.repeat, c: S.ctx, ck: S.ctxKey || "", stopIds:sleep.context ? [...sleep.context] : null, at: at });
     if (STREAM) {
       var revision = s2rev();
       if (s2on() && s2.ack !== revision && !s2.edit) {
@@ -4746,6 +4933,7 @@ applyI18n();
   function restore() {
     var d = store.get("af_listen"); if (!d || !d.q || !d.q.length) return;
     S.queue = d.q; S.order = d.o; S.pos = d.p; S.shuffle = d.sh; S.repeat = d.rp; S.ctx = d.c || ""; S.ctxKey = d.ck || "";
+    sleep.context = Array.isArray(d.stopIds) ? new Set(d.stopIds) : null;
     load(false, d.at);
     $("#mini").hidden = false;
   }
@@ -5147,7 +5335,8 @@ applyI18n();
     dM.insertBefore($("#now .controls"), dP);
     dP.appendChild($("#cur")); dP.appendChild($("#prog")); dP.appendChild($("#tot"));
     var vb = $("#muteBtn");
-    ["#qualBtn", "#lyrBtn", "#queBtn", "#devBtn", "#phoneSpeedBtn"].forEach(function (k) { dR.insertBefore($(k), vb); });
+    ["#qualBtn", "#lyrBtn", "#queBtn", "#phoneSpeedBtn"].forEach(function (k) { dR.insertBefore($(k), vb); });
+    document.body.appendChild($("#devBtn"));
     $("#now .times").remove();
     dL.onclick = function () {
       if (!cur()) return;
@@ -5276,12 +5465,14 @@ applyI18n();
   }
   function downloaderAvailable() { return pcSet.data && pcSet.data.downloader_available === true; }
   function loadPcSet() {
+    const hadDownloader = downloaderAvailable();
     api("api/l/settings").then(function (d) { pcSet.data = d; pcSet.failed = false; }, function () { pcSet.failed = true; }).then(function () {
       syncMusicVideo();
       paintSkipButtons();
       syncWake();
       if (pcSet.data) applyLook();
       document.documentElement.toggleAttribute("data-downloader", downloaderAvailable());
+      if (!hadDownloader && downloaderAvailable() && listCtx.album) loadMissing();
       if (!$("#set").hidden) renderSet(false);
     });
   }
@@ -5301,8 +5492,9 @@ applyI18n();
         host.textContent = t("Tidal connected");
         return;
       }
-      host.innerHTML = '<b>' + esc(t("Connect your Tidal account")) + '</b><p>' +
-        esc(t("1. “Open Tidal” and sign in. 2. It takes you to an “Oops” page: copy its full address and paste it here.")) +
+      host.innerHTML = '<b>' + esc(t("Connect your Tidal account")) + '</b> <span class="muted">' + esc(t("(optional)")) + '</span><p>' +
+        esc(t("You can download without an account: the download sources in Options do the work.")) +
+        '</p><p>' + esc(t("1. “Open Tidal” and sign in. 2. It takes you to an “Oops” page: copy its full address and paste it here.")) +
         '</p><button type="button" class="pill">' + esc(t("Open Tidal")) +
         '</button><form class="dlform"><input type="url" autocomplete="off" aria-label="' +
         esc(t("Sign-in address")) + '"><button class="pill go">' + esc(t("Connect")) + '</button></form>';

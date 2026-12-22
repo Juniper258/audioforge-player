@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 import artist_metadata
 import disk_runtime
 import downloader_bridge
+import downloader_updates
 import library
 import libtools
 import lyrics_files
@@ -35,6 +36,20 @@ def _public_settings(s):
         "lastfm_connected": bool(s.get("lastfm_session")),
         "lastfm_configured": bool(s.get("lastfm_key") and s.get("lastfm_secret")),
     }
+
+
+@router.get("/api/downloader-release")
+def downloader_release():
+    return downloader_updates.status(player_state.DATA, downloader_bridge._downloader_dir,
+                                     first_run=player_state.FIRST_LIBRARY)
+
+
+@router.post("/api/downloader-release/{item}")
+def dismiss_downloader_notice(item: str):
+    if item not in ("notice", "badge"):
+        raise HTTPException(400)
+    downloader_updates.dismiss(player_state.DATA, item)
+    return {"ok": True}
 
 
 @router.get("/api/settings")

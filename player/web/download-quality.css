@@ -1,0 +1,61 @@
+#dlOpts, #dlQuality {
+  max-width: 1100px;
+  margin-inline: auto;
+  min-width: 0;
+}
+#dlQualityForm {
+  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+#dlQualityForm label { display: grid; min-width: 0; gap: 8px; overflow-wrap: anywhere; }
+#dlQualityForm select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px;
+  background: var(--card, var(--hover));
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#dlQualityForm .btn {
+  justify-self: start;
+  background: var(--accent);
+  color: var(--ppicon, var(--text));
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#dlQualityForm .srcList > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(127,127,127,.28);
+  border-radius: 10px;
+  background: rgba(127,127,127,.07);
+}
+#dlQualityForm .srcList label { display: flex; align-items: center; flex: 1; }
+#dlQualityForm [data-handle] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  font-size: 19px;
+  line-height: 1;
+  opacity: .65;
+  padding: 2px 4px;
+}
+#dlQualityForm [data-search-prefix], #dlQualityForm [data-extension-quality] { flex-basis: 100%; }

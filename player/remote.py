@@ -8,7 +8,7 @@ import traceback
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 import analysis
@@ -196,7 +196,7 @@ def l_tracks(type: str, id: int = 0, name: str = "", artist: str = "", text: str
 def l_browse(kind: str, sort: str = "name", rev: int = 0, offset: int = 0, limit: int = 200, fav: int = 0):
     """Library tabs for the phone, grouped like the PC player: albums | artists | genres | songs.
     sort: name | artist | album | year | recent | count | plays | duration (depends on the tab); rev=1 flips it."""
-    rows = player_state.q("SELECT id, title, artist, album, albumartist, cover, duration, lyrics, fmt, year, genre, added, path, spotify, track, disc FROM tracks")
+    rows = player_state.q("SELECT id, title, artist, album, albumartist, cover, duration, lyrics, fmt, year, genre, added, path, spotify, track, disc, tracktotal FROM tracks")
     bl = blocked_artists.blocked_names()
     if bl:
         rows = [r for r in rows if not blocked_artists.is_blocked(r, bl)]
@@ -208,19 +208,25 @@ def l_browse(kind: str, sort: str = "name", rev: int = 0, offset: int = 0, limit
         for r in rows:
             k = (r["album"] or "") + "\1" + (r["albumartist"] or r["artist"] or "")
             a = A.setdefault(k, {"name": r["album"] or "", "artist": r["albumartist"] or r["artist"] or "", "year": r["year"],
-                                 "cover": r["cover"], "n": 0, "added": 0, "plays": 0})
+                                 "cover": r["cover"], "n": 0, "added": 0, "plays": 0, "tot": {}})
             a["n"] += 1
+            a["tot"][r["disc"] or 0] = max(a["tot"].get(r["disc"] or 0, 0), r["tracktotal"] or 0)
             a["plays"] += r["plays"]
             a["cover"] = a["cover"] or r["cover"]
             a["added"] = max(a["added"], r["added"] or 0)
         out = [a for a in A.values() if a["name"]]
         favs = playlists_api._fav_keys()
         for a in out:
+            totals = a.pop("tot").values()
+            total = sum(totals)
+            if all(totals) and total >= a["n"]:
+                a["total"] = total   # the phone shows it like the PC (incomplete albums stand out)
             a["fav"] = playlists_api._is_fav_album(a["name"], a["artist"], favs)
         if fav:
             out = [a for a in out if a["fav"]]
         key = {"artist": lambda a: (artist_names._nrm(a["artist"]), artist_names._nrm(a["name"])), "year": lambda a: str(a["year"] or ""),
-               "recent": lambda a: a["added"], "count": lambda a: a["n"], "plays": lambda a: a["plays"]}.get(sort, lambda a: artist_names._nrm(a["name"]))
+               "recent": lambda a: a["added"], "count": lambda a: a["n"], "plays": lambda a: a["plays"],
+               "complete": lambda a: -(a["n"] / a["total"]) if a.get("total") else 1}.get(sort, lambda a: artist_names._nrm(a["name"]))
         out.sort(key=key, reverse=sort in ("year", "recent", "count", "plays"))
     elif kind == "artists":
         R = {}
@@ -284,6 +290,38 @@ def l_lyrics(tid: int, romaji: int = 0, translate: str = ""):
     return lyrics_api.lyrics(tid, romaji, translate)
 
 
+@mobile_router.get("/api/l/dl/album", dependencies=[Depends(downloader_bridge._require_downloader)])
+def l_album_full(name: str, artist: str):
+    rows = l_tracks(type="album", name=name, artist=artist)
+    if not rows or len(rows) > 200:
+        return {"tracks": []}
+    result = recommendations.album_full({"ids": [row["id"] for row in rows]})
+    active = [t["deezer_id"] for t in result["tracks"] if not t["have"] and
+              recommendations.rec_jobs.get(f"track:{t['deezer_id']}", {}).get("state")
+              not in (None, "done", "error", "not_found")]
+    return {**result, "active": active}
+
+
+@mobile_router.post("/api/l/dl/album", dependencies=[Depends(downloader_bridge._require_downloader)])
+def l_album_download(name: str, artist: str, ids: list[int]):
+    album = l_album_full(name, artist)
+    wanted = set(ids)
+    queued = []
+    for track in album["tracks"]:
+        tid = track.get("deezer_id")
+        if tid and tid in wanted and not track["have"]:
+            recommendations.rec_get({"kind": "track", "id": tid, "title": track["title"]})
+            wanted.remove(tid)
+            queued.append(tid)
+    return queued
+
+
+@mobile_router.post("/api/l/dl/album/status", dependencies=[Depends(downloader_bridge._require_downloader)])
+def l_album_status(ids: list[int]):
+    return {tid: recommendations.rec_jobs.get(f"track:{tid}", {}).get("state", "error")
+            for tid in ids[:200]}
+
+
 @mobile_router.post("/api/l/dl/find")
 def l_dl_find(body: dict):
     """Resolve a link or search the music catalog."""
@@ -308,7 +346,7 @@ def l_dl_start(body: dict):
     })
 
 
-_DL_CONFIG = ("quality", "normal_quality", "youtube_format")
+_DL_CONFIG = ("quality", "normal_quality", "youtube_format", "provider_order", "extension_quality")
 
 
 @mobile_router.get("/api/l/dl/config")
@@ -319,7 +357,7 @@ def l_dl_config(body: dict | None = None):
         config = downloader_bridge._af("GET", "config")
     else:
         config = downloader_bridge._af("PUT", "config", {k: body[k] for k in _DL_CONFIG if k in body})
-    return {k: config[k] for k in _DL_CONFIG if k in config}
+    return {k: config[k] for k in (*_DL_CONFIG, 'extensions', 'extensions_error') if k in config}
 
 
 @mobile_router.get("/api/l/dl/account")
@@ -370,6 +408,8 @@ def l_dl_jobs():
         c = j.get("counts") or {}
         active = [it for it in j.get("items") or [] if it.get("status") not in ok_st + bad_st and it.get("status") != "en cola"]
         out.append({"id": j["id"], "name": j.get("name"), "cover": j.get("cover"), "done": j.get("done"), "total": j.get("total", 0),
+                    "youtube": c.get("listo (YouTube)", 0),
+                    "using_youtube": any(it.get("web_fallback") for it in active),
                     "ok": sum(c.get(k, 0) for k in ok_st), "failed": sum(c.get(k, 0) for k in bad_st),
                     "now": [{"title": (it.get("spotify") or {}).get("title"), "progress": it.get("progress", 0)} for it in active[:3]]})
     return out
@@ -415,7 +455,7 @@ def l_pl_remove(pid: int, body: dict):
 def l_dl_services_get():
     downloader_bridge._require_downloader()
     s = player_state.settings()
-    return {"dl_services": s.get("dl_services") or {"superflac": True, "tidal": False, "youtube": False},
+    return {"dl_services": s.get("dl_services") or {"tidal": False, "youtube": True},
             "sf_quality": s.get("sf_quality") or "FLAC"}
 
 
@@ -430,7 +470,7 @@ def l_dl_services_put(body: dict):
     if changes:
         player_state.save_settings(changes)
     s = player_state.settings()
-    return {"dl_services": s.get("dl_services") or {"superflac": True, "tidal": False, "youtube": False},
+    return {"dl_services": s.get("dl_services") or {"tidal": False, "youtube": True},
             "sf_quality": s.get("sf_quality") or "FLAC"}
 
 

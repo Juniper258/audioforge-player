@@ -1,5 +1,20 @@
 window.LANG = window.LANG || "es";
 window.I18N_ES = {
+  "Download extensions unavailable. Reinstall the downloader with Mornye or check the extensions folder.": "Las extensiones de descarga no están disponibles. Reinstala el descargador con Mornye o revisa la carpeta de extensiones.",
+  "YouTube is always enabled as the last resort. Audio may be lossy.": "YouTube siempre está activo como último recurso. El audio puede tener pérdida de calidad.",
+  "Using YouTube fallback": "Usando el respaldo de YouTube",
+  "Trying source {n}": "Probando la fuente {n}",
+  "NEW": "Nuevo",
+  "Downloader": "Descargador",
+  "Download here": "Descargar aquí",
+  "The downloader was updated to {version}.": "Se actualizó el descargador a la versión {version}.",
+  "Downloader {version} is available.": "El descargador {version} está disponible.",
+  "The downloader is up to date.": "El descargador está actualizado.",
+  "Choose the ZIP for your system and read the installation guide in the same folder.": "Elige el ZIP de tu sistema y lee la guía de instalación que está en la misma carpeta.",
+  "First installation": "Primera instalación",
+  "Quit AudioForge and extract the ZIP. Copy the downloader folder next to app, then reopen AudioForge.": "Cierra AudioForge y extrae el ZIP. Copia la carpeta downloader junto a app y vuelve a abrir AudioForge.",
+  "Updating the downloader": "Actualizar el descargador",
+  "Quit AudioForge, rename the old downloader folder as a backup and copy the new folder into its place.": "Cierra AudioForge, renombra la carpeta downloader anterior como respaldo y copia la nueva en su lugar.",
   "Applies on next launch": "Se aplica al reiniciar",
   "Apply changes to {n} tracks?": "¿Aplicar cambios a {n} canciones?",
   "Cached streams and waveforms": "Audio en caché y formas de onda",
@@ -28,7 +43,11 @@ window.I18N_ES = {
   "Replace preset?": "¿Reemplazar el ajuste?",
   "Restore hidden recommendations": "Restaurar recomendaciones ocultas",
   "Save preset": "Guardar ajuste",
+  "When the album ends": "Cuando el álbum pare",
   "Stop when the album ends": "Parar cuando termine el álbum",
+  "Stop when the playlist ends": "Parar cuando termine la playlist",
+  "Stop when the album “{name}” ends": "Parar cuando termine el álbum «{name}»",
+  "Stop when the playlist “{name}” ends": "Parar cuando termine la playlist «{name}»",
   "Tray icon": "Icono de la bandeja",
   "Unsupported skin": "Tema no compatible",
   "Vertical": "Vertical",
@@ -60,6 +79,8 @@ window.I18N_ES = {
   "Could not queue downloads.": "No se pudieron añadir las descargas a la cola.",
   "Quality with a connected account": "Calidad con cuenta conectada",
   "Standard quality": "Calidad normal",
+  "Connected account": "Cuenta conectada",
+  "Enabled sources are tried from top to bottom.": "Las fuentes activas se prueban de arriba abajo.",
   "Fallback audio format": "Formato de audio de respaldo",
   "Original audio, usually Opus (least quality loss)": "Audio original, normalmente Opus (menor pérdida)",
   "MP3 (wider compatibility)": "MP3 (mayor compatibilidad)",
@@ -348,6 +369,7 @@ window.I18N_ES = {
   "About the artist": "Acerca del artista",
   "Home": "Inicio",
   "Search": "Buscar",
+  "Artist or song": "Artista o canción",
   "Discover": "Descubrir",
   "Download": "Descargar",
   "Recap": "Resumen",
@@ -781,6 +803,8 @@ window.I18N_ES = {
   "Spotify connected": "Spotify conectado",
   "Spotify signed out": "Spotify sin sesión",
   "Connect your Tidal account": "Conecta tu cuenta de Tidal",
+  "(optional)": "(opcional)",
+  "You can download without an account: the download sources in Options do the work.": "Puedes descargar sin cuenta: lo hacen las fuentes de descarga de Opciones.",
   "1. “Open Tidal” and sign in. 2. It takes you to an “Oops” page: copy its full address and paste it here.": "1. «Abrir Tidal» e inicia sesión. 2. Te lleva a una página «Oops»: copia su dirección completa y pégala aquí.",
   "Open Tidal": "Abrir Tidal",
   "Connect": "Conectar",
@@ -988,6 +1012,12 @@ window.I18N_ES = {
   "Audio analysis: ": "Análisis de audio: ",
   "Couldn't read the analysis": "No se pudo leer el análisis",
   "Downloading “{name}”…": "Bajando «{name}»…",
+  "Could not check download status": "No se pudo consultar el estado de la descarga",
+  "Downloading {n} song": "Descargando {n} canción",
+  "Download album": "Descargar disco",
+  "{n} missing song": "Falta {n} canción",
+  "{n} missing songs": "Faltan {n} canciones",
+  "Download failed": "Error de descarga",
   "Download the rest": "Descargar el resto",
   "Download only the songs you're missing from this album": "Bajar solo las canciones que te faltan de este disco",
   "No file": "Sin archivo",
@@ -1113,8 +1143,6 @@ window.I18N_ES = {
   "fallback, as is": "respaldo, tal cual",
   "connected, Hi-Res": "conectado, Hi-Res",
   "needs account": "necesita cuenta",
-  "Toggle the services you want to use for downloading. SuperFLAC downloads from any link without needing a Tidal account.": "Activa los servicios que quieras usar para descargar. SuperFLAC descarga desde cualquier enlace sin necesitar cuenta de Tidal.",
-  "SuperFLAC quality": "Calidad de SuperFLAC",
   "Lyrics folder": "Carpeta de letras",
   "Lyrics folder:": "Carpeta de letras:",
   "Empty = Letras/ inside the music folder": "Vacío = Letras/ dentro de la carpeta de música",
@@ -1360,6 +1388,8 @@ window.I18N_ES = {
   "About": "Acerca de",
   "Romanize": "Romanizar",
   "Download sources": "Fuentes de descarga",
+  "Drag a source by its handle to change the order. The first one is tried first.": "Arrastra una fuente por su agarre para cambiar el orden. Se prueba primero la de arriba.",
+  "Move": "Mover",
   "Block an artist": "Bloquear un artista",
   "Refresh the library": "Actualizar la biblioteca",
   "Clear recents": "Borrar recientes",
@@ -1423,4 +1453,10 @@ window.watchMusicDisks = (url, onChange) => {
 window.albumDateText = function (value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value || "";
   return new Date(value + "T00:00:00").toLocaleDateString(window.LANG, {dateStyle:"long"});
+};
+
+window.contextTimerLabel = (translate, type, name) => {
+  if (type === "album") return name ? translate("Stop when the album “{name}” ends", {name}) : translate("Stop when the album ends");
+  if (type === "playlist") return name ? translate("Stop when the playlist “{name}” ends", {name}) : translate("Stop when the playlist ends");
+  return "";
 };

@@ -149,7 +149,7 @@ AF = os.environ.get("AF_URL", "http://127.0.0.1:47660")
 DL_BUSY = ("en cola", "leyendo", "buscando", "descargando", "etiquetando")
 
 
-DL_OK = ("listo", "listo (YouTube)", "listo (web)", "listo (SuperFLAC)", "ya estaba", "repetida")
+DL_OK = ("listo", "listo (YouTube)", "listo (web)", "ya estaba", "repetida")
 
 
 DL_FAILED = ("error", "no está en Tidal", "not_found", "fallback_disabled", "source_unavailable")

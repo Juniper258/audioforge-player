@@ -122,6 +122,7 @@ def _phone_copy(tid: int, src: Path, out: Path, kbps: int) -> Path:
         subprocess.run(
             platform_compat.lower_priority(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src),
              "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", f"{kbps}k", "-ac", "2", "-ar", "44100",
+             *(["-aac_coder", "fast"] if kbps == 96 else []),
              "-movflags", "+faststart", str(tmp)], 5),
             capture_output=True, check=True, timeout=PHONE_ENCODE_TIMEOUT, **platform_compat.process_flags(True),
         )

@@ -71,7 +71,6 @@ class _S2Response(StreamingResponse):
 S2_PCM = 44100 * 4
 
 
-S2_BPS = 192000 // 8
 
 
 S2_LEAD = 8
@@ -155,7 +154,7 @@ async def _s2_feed(c):
                     "ffmpeg", "-nostdin", "-v", "error", "-ss", f"{off:.2f}", "-i", str(p), "-map", "0:a:0", "-vn",
                     "-f", "s16le", "-ac", "2", "-ar", "44100", "-", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 while c["goto"] is None and not c["dead"]:
-                    while c["pcm"] / S2_PCM > c["sent"] / S2_BPS + S2_AHEAD and c["goto"] is None and not c["dead"]:
+                    while c["pcm"] / S2_PCM > c["sent"] / c["bytes_per_second"] + S2_AHEAD and c["goto"] is None and not c["dead"]:
                         await asyncio.sleep(0.05)
                     if c["goto"] is not None or c["dead"]:
                         break
@@ -313,11 +312,14 @@ def l_s2_queue_get(request: Request):
 
 
 @mobile_router.get("/api/l/stream2")
-async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, skip: int | None = None, t: float | None = None):
+async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, skip: int | None = None, t: float | None = None,
+                    kbps: int = 192):
     """The queue as one MP3 stream (no Content-Length, no seeking). A new connection replaces the old one.
     i/at (/listen): start at that song and second of the queue already sent. skip (/listen, phone locked):
     relative to the song the phone hears NOW: 1 = next, -1 = previous (or its start), 0 = this song at `at`."""
     remote_security._remote_ok(request)
+    if kbps not in (96, 192):
+        raise HTTPException(400)
     if not math.isfinite(at) or (t is not None and not math.isfinite(t)):
         raise HTTPException(400)
     if _s2.get("starting", 0) >= 2:
@@ -347,14 +349,14 @@ async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, ski
         old["reason"] = "replaced"
         _s2_kill(old)
     opening = _s2.get("serial", 0) + 1
-    c = {"enc": None, "dec": None, "start": _s2["idx"], "at": _s2["at"], "goto": None, "dead": False,
+    c = {"bytes_per_second": kbps * 125, "enc": None, "dec": None, "start": _s2["idx"], "at": _s2["at"], "goto": None, "dead": False,
          "tl": [], "pcm": 0, "sent": 0, "t0": time.monotonic(), "pt": None, "id": opening, "tok": tok}
     _s2.update(conn=c, fresh=False, tok=tok, opening=opening, serial=opening,
                starting=_s2.get("starting", 0) + 1)
     try:
         enc = await asyncio.create_subprocess_exec(
             "ffmpeg", "-nostdin", "-v", "error", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-",
-            "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-",
+            "-c:a", "libmp3lame", "-b:a", f"{kbps}k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-",
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except (Exception, asyncio.CancelledError) as exc:
         _s2_kill(c)
@@ -405,7 +407,7 @@ async def l_stream2(request: Request, i: int | None = None, at: float = 0.0, ski
                 c["sent"] += len(b)
                 yield b
                 while not c["dead"]:
-                    ahead = c["sent"] / S2_BPS - (time.monotonic() - c["t0"]) - S2_LEAD
+                    ahead = c["sent"] / c["bytes_per_second"] - (time.monotonic() - c["t0"]) - S2_LEAD
                     if ahead <= 0:
                         break
                     await asyncio.sleep(min(ahead, 1.0))

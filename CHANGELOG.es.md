@@ -1,5 +1,18 @@
 # Novedades
 
+## 1.2.2
+
+- Los perfiles nuevos prueban seis fuentes preconfiguradas y después la cuenta conectada. La cola avisa cuando recurre a YouTube como última opción.
+- Si falla una descarga, se eliminan los archivos temporales. La barra llega al 100 % una vez guardada la canción.
+- En la web puedes ver qué canciones faltan y descargarlas por separado o completar el disco. El temporizador ya no muestra el nombre del álbum.
+- Los ajustes de PC siguen el diseño de la web, con buscador y una página para cada categoría.
+- El descargador procesa las canciones de dos en dos, evita trabajos repetidos y guarda el audio en la biblioteca después de etiquetarlo.
+- Con mala señal, la reproducción web automática puede pasar a 96 kbps. El reproductor conserva el audio que sigue recibiendo en vez de reiniciar la carga.
+- Desde la luna puedes parar la música al terminar el álbum o la playlist en curso. Las opciones de descarga ahora tienen el mismo diseño en el PC y el móvil.
+- El descargador opcional admite extensiones de descarga en JavaScript. Desde el PC y el móvil puedes buscar en una fuente concreta y elegir su calidad.
+- Elige las fuentes de descarga y su prioridad desde el PC o el móvil. YouTube sigue activo como último recurso.
+- El reproductor avisa cuando hay una nueva versión del descargador, aunque todavía no esté instalado. La etiqueta «Nuevo» señala la primera instalación. El enlace queda en Ajustes → Actualizaciones aunque cierres el aviso.
+
 ## 1.2.1
 
 - Al elegir una carpeta de música en los ajustes de escritorio, se guarda y se selecciona de inmediato. Si cambias las carpetas durante el escaneo, AudioForge vuelve a leer la biblioteca y actualiza la lista de canciones al terminar.

@@ -8,7 +8,7 @@ import threading
 import time
 import traceback
 import unicodedata
-from collections import Counter
+from collections import Counter, deque
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -361,15 +361,36 @@ def _rec_run(key, kind, dzid):
         j.update(state="error", error=str(e))
 
 
+_rec_lock = threading.Lock()
+_rec_pending = deque()
+_rec_workers = 0
+
+
+def _drain_recommendations():
+    global _rec_workers
+    while True:
+        with _rec_lock:
+            if not _rec_pending:
+                _rec_workers -= 1
+                return
+            args = _rec_pending.popleft()
+        _rec_run(*args)
+
+
 @router.post("/api/recs/get", dependencies=[Depends(downloader_bridge._require_downloader)])
 def rec_get(body: dict):
     kind, dzid = body.get("kind"), int(body.get("id") or 0)
     if kind not in ("album", "track") or not dzid:
         raise HTTPException(400)
     key = f"{kind}:{dzid}"
-    if key not in rec_jobs or rec_jobs[key]["state"] in ("error", "not_found"):
-        rec_jobs[key] = {"key": key, "state": player_state.tr("Queued"), "done": 0, "total": 0, "title": body.get("title", ""), "ids": [], "error": ""}
-        threading.Thread(target=_rec_run, args=(key, kind, dzid), daemon=True).start()
+    global _rec_workers
+    with _rec_lock:
+        if key not in rec_jobs or rec_jobs[key]["state"] in ("error", "not_found"):
+            rec_jobs[key] = {"key": key, "state": player_state.tr("Queued"), "done": 0, "total": 0, "title": body.get("title", ""), "ids": [], "error": ""}
+            _rec_pending.append((key, kind, dzid))
+            if _rec_workers < 2:
+                _rec_workers += 1
+                threading.Thread(target=_drain_recommendations, daemon=True).start()
     return rec_jobs[key]
 
 

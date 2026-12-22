@@ -1,10 +1,10 @@
-"""Keeps the player's own memory footprint low on Windows.
+"""Keeps the player's own memory footprint low.
 
 Audio and video are decoded by mpv in a separate process, so trimming this
-process (the web server) never interrupts playback. When low-memory mode is
-on, a background thread periodically runs the garbage collector and returns
-unused pages to the operating system, and drops optional in-memory caches
-when the process is under real pressure.
+process (the web server) never interrupts playback. A background thread
+periodically runs the garbage collector and returns unused pages to the
+operating system, and drops optional in-memory caches when the process is
+under real pressure. Works on Windows (psapi/heapmin) and Linux (malloc_trim).
 """
 import ctypes
 import gc
@@ -44,7 +44,13 @@ class _ProcessMemoryCounters(ctypes.Structure):
 def _memory_bytes():
     """(working set, committed) for this process, or (0, 0) if unavailable."""
     if not platform_compat.is_windows():
-        return 0, 0
+        try:
+            with open("/proc/self/status", encoding="ascii") as file:
+                values = {line.split(":", 1)[0]: int(line.split()[1]) * 1024
+                          for line in file if line.startswith(("VmRSS:", "VmData:"))}
+            return values.get("VmRSS", 0), values.get("VmData", 0)
+        except (OSError, ValueError, IndexError):
+            return 0, 0
     try:
         counters = _ProcessMemoryCounters()
         counters.cb = ctypes.sizeof(counters)
@@ -61,8 +67,12 @@ def _memory_bytes():
 
 
 def _trim():
-    """Return free pages to Windows. Safe to call from any thread."""
+    """Return free pages to the OS. Safe to call from any thread."""
     if not platform_compat.is_windows():
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (OSError, AttributeError):
+            pass
         return
     try:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -152,8 +162,6 @@ def _loop():
 
 
 def start():
-    if not platform_compat.is_windows():
-        return
     with _lock:
         if _state["started"]:
             return

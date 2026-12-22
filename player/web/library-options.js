@@ -286,22 +286,6 @@ function styleMini() {
   return tall;
 }
 
-function albumStop(a) {
-  const label = document.createElement("label");
-  label.className = "ck";
-  label.innerHTML = '<input type="checkbox" id="stopAlbum"> ' + _t("Stop when the album ends");
-  $(".pacts").appendChild(label);
-  const check = label.firstChild;
-  check.checked = !!S.stop_album && a.ids.includes(S.track?.id);
-  pageCtx.stop_album = check.checked;
-  check.onchange = async () => {
-    pageCtx.stop_album = check.checked;
-    if (!a.ids.includes(S.track?.id)) return;
-    try { await api("/api/album-stop",{ids:a.ids,enabled:check.checked}); }
-    catch (err) { check.checked = pageCtx.stop_album = !check.checked; toast(err.message); }
-  };
-}
-
 function lyricsControls(open) {
   document.body.classList.toggle("lyricsOpen",open);
   const host = open ? $("#lyControls") : $(".pbar");
@@ -314,4 +298,93 @@ function lyricsControls(open) {
   }
   paintPlaybackModes();
   requestAnimationFrame(() => { tick(); setSlider("#vol",Math.min(1,(S.volume || 0)/100)); });
+}
+
+const SETTINGS_ICONS = {
+  updates: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  lang: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+  look: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  lib: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+  acc: '<circle cx="12" cy="8" r="4.5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  ext: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
+  data: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  keys: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/>',
+  tools: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.6-3.6a6 6 0 0 1-7.7 7.7l-7.2 7.2a2.1 2.1 0 0 1-3-3l7.2-7.2a6 6 0 0 1 7.7-7.7Z"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
+};
+
+function settingsIcon(key, kind = "") {
+  return `<svg class="lu ${kind}" viewBox="0 0 24 24" aria-hidden="true">${SETTINGS_ICONS[key]}</svg>`;
+}
+
+function settingsCategory(id, title) {
+  const descriptions = {
+    lang: [_t("App language")],
+    updates: ["AudioForge Player", _t("Downloader")],
+    look: [_t("Color"), _t("Background"), _t("Corners"), _t("Mini player")],
+    play: [_t("Audio output device"), _t("Crossfade between songs"), _t("Equalizer")],
+    lib: [_t("Music folders"), _t("Lyrics"), _t("Blocked artists")],
+    acc: ["Last.fm", "ListenBrainz", "Discord"],
+    ext: [_t("Phone remote"), _t("Check dependencies")],
+    data: [_t("Export data"), _t("Import data")],
+    keys: [_t("Playback"), _t("Volume"), _t("Search")],
+    tools: [_t("Library"), _t("Playlists"), _t("Lyrics")]
+  };
+  return `${settingsIcon(id, "categoryIcon")}${settingsIcon("back", "categoryBack")}
+    <span class="categoryText"><b>${esc(title)}</b><small>${esc(descriptions[id].join(" · "))}</small></span>
+    ${settingsIcon("next", "categoryNext")}`;
+}
+
+function bindSettingsNavigation(initial) {
+  const page = $(".settingsPage");
+  const sections = [...page.querySelectorAll(".set > details")];
+  const tools = page.querySelector(".settingsTools");
+  const search = $("#settingsFilter"), toggle = $("#settingsSearchToggle");
+  const normalize = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const filter = () => {
+    const query = normalize(search.value.trim());
+    const active = sections.find(section => section.open);
+    page.classList.toggle("hasSection", !!active);
+    let matches = 0;
+    for (const section of [...sections, tools]) {
+      section.hidden = active ? section !== active : !!query && !normalize(section.textContent).includes(query);
+      if (!section.hidden) matches++;
+    }
+    $("#noSettings").hidden = matches > 0;
+  };
+  $("#settingsBack").onclick = () => history.back();
+  toggle.onclick = () => {
+    search.hidden = !search.hidden;
+    toggle.setAttribute("aria-expanded", String(!search.hidden));
+    if (search.hidden) { search.value = ""; filter(); }
+    else search.focus();
+  };
+  search.oninput = filter;
+  search.onkeydown = event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      toggle.click();
+      toggle.focus();
+    }
+  };
+  const main = $("#main");
+  let position = 0;
+  for (const section of sections) {
+    const summary = section.querySelector("summary");
+    summary.onclick = event => {
+      event.preventDefault();
+      if (!section.open) position = main.scrollTop;
+      section.open = !section.open;
+      if (section.open) summary.setAttribute("aria-label", _t("Back"));
+      else summary.removeAttribute("aria-label");
+      filter();
+      main.scrollTop = section.open ? 0 : position;
+    };
+  }
+  const target = sections.find(section => section.id === "sg-" + initial);
+  if (target) target.querySelector("summary").click();
 }
