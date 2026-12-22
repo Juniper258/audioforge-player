@@ -5,3 +5,7 @@ Exec=AppRun
 Icon=audioforge-player
 Categories=AudioVideo;Audio;Player;
 Terminal=false
+X-AppImage-Homepage=https://github.com/Juniper258/audioforge-player
+X-AppImage-Name=AudioForge Player
+X-AppImage-Arch=x86_64
+X-AppImage-UpdateURL=https://github.com/Juniper258/audioforge-player

@@ -68,6 +68,10 @@ install -m755 "$tool" tool.AppImage
 export ARCH=x86_64 VERSION="$version"
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$src" log -1 --format=%ct)}
 name="AudioForge_Player-$version-x86_64.AppImage"
-./tool.AppImage --appimage-extract-and-run --runtime-file "$runtime" --comp zstd "$app" "$work/$name"
+channel='gh-releases-zsync|Juniper258|audioforge-player|latest|AudioForge_Player-*-x86_64.AppImage.zsync'
+# appimagetool writes X-AppImage-Version from VERSION and runs its bundled zsyncmake.
+./tool.AppImage --appimage-extract-and-run -u "$channel" --runtime-file "$runtime" --comp zstd "$app" "$work/$name"
+python3 "$here/check-updates.py" "$work/$name"
+install -m644 "$work/$name.zsync" "$out/$name.zsync"
 install -m755 "$work/$name" "$out/$name"
 echo "$out/$name"

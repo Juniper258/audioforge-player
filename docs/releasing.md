@@ -41,7 +41,9 @@ APPIMAGE_EXTRACT_AND_RUN=1 python3 packaging/appimage/smoke-test.py "$image"
 
 The test uses a temporary home, loopback port, fake browser opener and null audio output. Also test a real desktop session with GTK 3, PyGObject, WebKit2GTK 4.1 and Ayatana AppIndicator. The fallback requires a browser and xdg-open or gio. The AppImage is read-only and separate from ZIP updates.
 
-The full release script builds this file, includes it in SHA256SUMS and signs it alongside the update archives. Verify its detached signature using the same public key before publishing. Include the AppImage and its .minisig in the release.
+The build reads VERSION and passes it to appimagetool for the desktop entry. The embedded GitHub update channel selects AudioForge_Player-*-x86_64.AppImage.zsync from the latest release. The pinned appimagetool bundles zsyncmake. The build checks the desktop entry, channel and delta manifest against the finished image using Python 3.11 or later.
+
+Publish the AppImage, its .minisig and its .AppImage.zsync together with SHA256SUMS. The release script signs the image and includes both the image and delta manifest in the checksums. Keep the original filenames so the relative URL in the manifest resolves. Verify the detached signature with the updater public key before publishing.
 
 Keep the SHA-256-addressed downloads in `$AF_PKG_CACHE/appimage` (default `~/.cache/audioforge-packaging/appimage`). Upstream continuous releases can replace or retire assets. Retain a copy of each input for rebuilds and corresponding source and license records for redistribution. Review upstream changes before refreshing assets.lock. Regenerate the Python lock when requirements change with `uv pip compile --python 3.13 --python-platform x86_64-manylinux_2_28 --generate-hashes --no-header --no-annotate requirements.txt -o packaging/appimage/requirements.lock`. Hashes pin inputs, but native compilation and signing can vary across build hosts.
 

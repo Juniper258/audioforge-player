@@ -16,7 +16,7 @@ if [ -x "$HERE/windows/build.sh" ]; then
 fi
 
 cd "$OUT"
-ASSETS=(audioforge-player-"$VERSION"-linux.tar.gz audioforge-player-linux.zip "$IMAGE")
+ASSETS=(audioforge-player-"$VERSION"-linux.tar.gz audioforge-player-linux.zip "$IMAGE" "$IMAGE.zsync")
 for extra in audioforge-player-"$VERSION"-windows-setup.exe audioforge-player-"$VERSION"-windows.zip audioforge-player-windows.zip; do
   [ -f "$extra" ] && ASSETS+=("$extra")
 done
