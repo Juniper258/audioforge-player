@@ -5,7 +5,6 @@
 - En Windows, el servidor arranca antes de vigilar el proceso principal. Una actualización pendiente bloqueada ya no impide abrir el reproductor y el instalador avisa por separado si falla algún acceso directo.
 - Los controles de ventana quedan visibles sobre la cola. Puedes arrastrar desde el borde superior y, en Linux, desde los espacios libres de las cabeceras. Vaciar cola queda encima de Cerrar solo cuando el panel está casi al mínimo.
 - La nota musical de la vista de letras queda centrada cuando falta la portada.
-- Las búsquedas y descargas usan las fuentes públicas de Mornye sin abrir ventanas de verificación.
 - En Linux vuelve a abrirse el diálogo para guardar listas en M3U y M3U8.
 - Por defecto, las descargas automáticas prueban NetEase antes de YouTube Music y YouTube. Puedes cambiar el orden o desactivar NetEase en las opciones de descarga.
 
@@ -18,7 +17,6 @@
 - El descargador procesa las canciones de dos en dos, evita trabajos repetidos y guarda el audio en la biblioteca después de etiquetarlo.
 - Con mala señal, la reproducción web automática puede pasar a 96 kbps. El reproductor conserva el audio que sigue recibiendo en vez de reiniciar la carga.
 - Desde la luna puedes parar la música al terminar el álbum o la playlist en curso. Las opciones de descarga ahora tienen el mismo diseño en el PC y el móvil.
-- El descargador opcional admite extensiones de descarga en JavaScript. Desde el PC y el móvil puedes buscar en una fuente concreta y elegir su calidad.
 - Elige las fuentes de descarga y su prioridad desde el PC o el móvil. YouTube sigue activo como último recurso.
 - El reproductor avisa cuando hay una nueva versión del descargador, aunque todavía no esté instalado. La etiqueta «Nuevo» señala la primera instalación. El enlace queda en Ajustes → Actualizaciones aunque cierres el aviso.
 

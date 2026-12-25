@@ -282,11 +282,3 @@ Appearance includes light and dark palettes and a mini player gallery. Compatibl
 The phone player shares display, sorting, playback and lyrics preferences through the paired server. Changes apply when the page reloads on another device. The sleep timer runs in the playing browser. A suspended browser can delay the timer.
 
 Desktop settings are grouped into expandable sections. In full-screen lyrics, the controls below the cover include playback speed, sleep timer, audio output and, in the desktop app, the mini player.
-
-### Optional Mornye download extensions
-
-Install the matching downloader add-on. Extract trusted JavaScript providers only into separate folders under `~/.mornye/extensions` or `MORNYE_EXT_DIR`. They execute local code. A valid user extension overrides a bundled one with the same name. If Download warns that Mornye is unavailable, reinstall the add-on or run `python -m pip install -r requirements.txt` in the downloader's dedicated environment. Verify accounts in Mornye separately. Automatic downloads try YouTube last, which may return lossy audio.
-
-### Extensiones de descarga de Mornye
-
-Instala el complemento de descarga de la misma versión. Coloca cada extensión JavaScript de confianza en su propia carpeta en `~/.mornye/extensions` o `MORNYE_EXT_DIR`. Ejecutan código local. Si dos tienen el mismo nombre, prevalece la copia válida del usuario. Si Descargas avisa que falta Mornye, reinstala el complemento o ejecuta `python -m pip install -r requirements.txt` en el entorno exclusivo del descargador. Verifica las cuentas en Mornye por separado. YouTube es el último recurso y puede entregar audio con pérdida.

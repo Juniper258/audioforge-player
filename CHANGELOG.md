@@ -5,7 +5,6 @@
 - Windows starts the server before monitoring the parent process. A locked pending update no longer blocks startup, and the installer reports optional shortcut failures separately.
 - Window controls stay visible above the queue. Drag from the top edge or, on Linux, empty header areas. Clear queue moves above Close only near the minimum panel width.
 - Centered the music note on the lyrics screen when no cover is available.
-- Searches and downloads use public Mornye sources without opening verification windows.
 - Fixed the Linux save dialog for M3U and M3U8 playlist exports.
 - By default, automatic downloads try NetEase before YouTube Music and YouTube. Change the order or disable NetEase in Download options.
 
@@ -18,7 +17,6 @@
 - Download songs in pairs. Repeated requests share the active job, and files appear in the library after tagging.
 - On slow connections, automatic web playback can switch to 96 kbps. The player keeps buffering while data is arriving.
 - Use the sleep timer to stop at the end of the current album or playlist. Download options now share the same layout on desktop and mobile.
-- The optional downloader supports local JavaScript download extensions, source-specific searches and quality settings on desktop and mobile.
 - Choose which download sources to use and their priority on desktop and mobile. YouTube remains enabled as the final fallback.
 - The desktop player announces new downloader releases even without the add-on. A New badge marks the first installation. Settings → Updates keeps the download link available after dismissal.
 

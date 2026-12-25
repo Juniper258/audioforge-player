@@ -1,6 +1,6 @@
 window.LANG = window.LANG || "es";
 window.I18N_ES = {
-  "Download extensions unavailable. Reinstall the downloader with Mornye or check the extensions folder.": "Las extensiones de descarga no están disponibles. Reinstala el descargador con Mornye o revisa la carpeta de extensiones.",
+  "Download extensions unavailable. Reinstall the downloader or check the extensions folder.": "Las extensiones de descarga no están disponibles. Reinstala el descargador o revisa la carpeta de extensiones.",
   "YouTube is always enabled as the last resort. Audio may be lossy.": "YouTube siempre está activo como último recurso. El audio puede tener pérdida de calidad.",
   "Using YouTube fallback": "Usando el respaldo de YouTube",
   "Trying source {n}": "Probando la fuente {n}",

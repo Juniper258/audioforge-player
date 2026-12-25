@@ -1,5 +1,5 @@
 window.downloadQualityForm = (_t, c) => `<form class="dlcard set" id="dlQualityForm"><b>${_t("Download options")}</b>
-    ${c.extensions_error ? `<p role="alert" class="err">${_t("Download extensions unavailable. Reinstall the downloader with Mornye or check the extensions folder.")}</p>` : ""}
+    ${c.extensions_error ? `<p role="alert" class="err">${_t("Download extensions unavailable. Reinstall the downloader or check the extensions folder.")}</p>` : ""}
     ${typeof c.provider_order === "string" ? `<b>${_t("Download sources")}</b>
       <small>${_t("Drag a source by its handle to change the order. The first one is tried first.")}</small>
       <input type="hidden" name="provider_order" value="${c.provider_order.replace(/[^a-zA-Z0-9,:_-]/g, "")}">` : ""}
