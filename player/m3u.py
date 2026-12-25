@@ -74,6 +74,21 @@ def match(source, tracks, playlist_path=""):
     return matched, missing
 
 
+def export_format(base, uri):
+    """Recognize only local playlist downloads, including legacy links."""
+    match = re.fullmatch(re.escape(base) + r"api/playlists/[0-9]+/m3u8(?:\?fmt=(m3u8?))?", uri)
+    if match:
+        return match.group(1) or "m3u8"
+
+
+def export_filename(name, fmt):
+    """WebKit may suggest .m3u8 for both formats based on the MIME type."""
+    stem = name.removesuffix(".m3u8")
+    if fmt == "m3u":
+        stem = stem.removesuffix(".m3u")
+    return f"{stem}.{fmt}"
+
+
 def render(tracks):
     lines = ["#EXTM3U"]
     for track in tracks:

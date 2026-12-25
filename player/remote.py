@@ -357,7 +357,7 @@ def l_dl_config(body: dict | None = None):
         config = downloader_bridge._af("GET", "config")
     else:
         config = downloader_bridge._af("PUT", "config", {k: body[k] for k in _DL_CONFIG if k in body})
-    return {k: config[k] for k in (*_DL_CONFIG, 'extensions', 'extensions_error') if k in config}
+    return {k: config[k] for k in (*_DL_CONFIG, 'extensions', 'extensions_error', 'netease_available') if k in config}
 
 
 @mobile_router.get("/api/l/dl/account")

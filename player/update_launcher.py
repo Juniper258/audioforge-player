@@ -1,4 +1,5 @@
 import os
+from contextlib import ExitStack
 import signal
 import socket
 import subprocess
@@ -36,46 +37,55 @@ def handoff(root, args, port):
     if interpreter.resolve().is_relative_to(root) or interpreter.is_relative_to(root):
         return None
     child = None
-    os.chdir(root.parent)
-    with update_engine.file_lock(cache / "update-launch.lock"):
-        with tempfile.TemporaryDirectory(prefix="update-start-", dir=cache) as directory:
-            trial = Path(directory)
+    with ExitStack() as resources:
+        try:
+            resources.enter_context(update_engine.file_lock(cache / "update-launch.lock"))
+            directory = resources.enter_context(tempfile.TemporaryDirectory(
+                prefix="update-start-", dir=cache, ignore_cleanup_errors=True))
+        except OSError as error:
+            # Only skip an optional check before any replacement. Never skip recovery.
+            if (cache / update_engine.JOURNAL).exists() or getattr(error, "winerror", None) in (32, 33):
+                raise
+            print(f"Update check deferred: {error}", flush=True)
+            return None
+        os.chdir(root.parent)
+        trial = Path(directory)
 
-            def start():
-                nonlocal child
-                ready = trial / "ready"
-                pidfile = trial / "server.pid"
-                ready.unlink(missing_ok=True)
-                pidfile.unlink(missing_ok=True)
-                child = subprocess.Popen([str(interpreter), str(root / "player-app"), *args],
-                                         env=os.environ | {TRIAL: directory}, cwd=root.parent)
-                deadline = time.monotonic() + 60
+        def start():
+            nonlocal child
+            ready = trial / "ready"
+            pidfile = trial / "server.pid"
+            ready.unlink(missing_ok=True)
+            pidfile.unlink(missing_ok=True)
+            child = subprocess.Popen([str(interpreter), str(root / "player-app"), *args],
+                                     env=os.environ | {TRIAL: directory}, cwd=root.parent)
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                if ready.exists():
+                    return True
+                if child.poll() is not None:
+                    break
+                time.sleep(0.1)
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+            if pidfile.exists():
+                try:
+                    os.kill(int(pidfile.read_text(encoding="ascii")), signal.SIGTERM)
+                except (OSError, ValueError):
+                    pass
+                deadline = time.monotonic() + 10
                 while time.monotonic() < deadline:
-                    if ready.exists():
-                        return True
-                    if child.poll() is not None:
+                    try:
+                        with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+                            time.sleep(0.1)
+                    except OSError:
                         break
-                    time.sleep(0.1)
-                if child.poll() is None:
-                    child.terminate()
-                    try:
-                        child.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        child.kill()
-                        child.wait()
-                if pidfile.exists():
-                    try:
-                        os.kill(int(pidfile.read_text(encoding="ascii")), signal.SIGTERM)
-                    except (OSError, ValueError):
-                        pass
-                    deadline = time.monotonic() + 10
-                    while time.monotonic() < deadline:
-                        try:
-                            with socket.create_connection(("127.0.0.1", port), timeout=0.25):
-                                time.sleep(0.1)
-                        except OSError:
-                            break
-                return False
+            return False
 
-            started = update_engine.apply_pending(cache, root, start)
+        started = update_engine.apply_pending(cache, root, start)
     return child.wait() if started else 1

@@ -161,8 +161,17 @@ h2 { font-size: 21px; margin: 26px 0 12px; }
 .npc .si { padding: 6px 0; }
 .npbtn { background: transparent; border: 1px solid #ffffff55; color: var(--text); border-radius: 99px; padding: 6px 14px; font-weight: 700; font-size: 13px; margin-top: 10px; cursor: pointer; }
 .npbtn:hover { border-color: #fff; transform: scale(1.03); }
-.rhead { display: flex; align-items: center; gap: 8px; padding: 14px 16px; }
-.rhead .chip { cursor: pointer; }
+.rhead { container: queue-header / inline-size; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px; }
+.rhead-actions { display: flex; align-items: center; margin-left: auto; gap: 6px; }
+.rhead-tabs { display: contents; }
+/* The header has 24px of padding and the panel has a 1px border. */
+@container queue-header (max-width: 245px) {
+  .rhead:has(#clearQueue:not([hidden])) .rhead-tabs {
+    display: flex; flex: 1 1 0; min-width: 0; align-self: flex-start; flex-wrap: wrap; gap: 6px;
+  }
+  .rhead-actions:has(#clearQueue:not([hidden])) { flex-direction: column; gap: 2px; }
+}
+.rhead .chip { padding-inline: 9px; cursor: pointer; }
 .rbody { overflow: auto; flex: 1; padding: 0 8px 12px; }
 .rsec { color: var(--muted); font-weight: 700; padding: 12px 8px 6px; font-size: 13px; }
 .si .x { margin-left: auto; opacity: 0; color: var(--muted); }
@@ -625,7 +634,7 @@ html.look-anim .lyfs.on { animation: lyfsIn .2s ease-out both; }
 .lyfs .lyb { flex: 1; min-height: 0; display: flex; flex-direction: row; justify-content: center; gap: 64px; margin-top: 24px; }
 .lyfs .lycov { width: var(--side); flex: none; align-self: center; }
 .lyfs .lycov img, .lyfs .lycov .ph { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; display: block; border-radius: var(--r3); box-shadow: 0 18px 48px #0000008c; }
-.lyfs .lycov .ph { font-size: 80px; }
+.lyfs .lycov .ph { display: grid; place-items: center; font-size: 80px; }
 .lyfs .lycov .t { font-size: 22px; font-weight: 600; margin-top: 18px; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .lyfs .lycov .a { font-size: 14px; color: #e1e1e1; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lyfs .lycov .t:hover, .lyfs .lycov .a span:hover { text-decoration: underline; } .lyfs .lycov .a span { cursor: pointer; }
@@ -723,18 +732,25 @@ html.windows-ui .row .ti { line-height: var(--ui-line-height, 1.4); }
 html.windows-ui .modal { overflow-y: auto; overflow-wrap: anywhere; }
 html.windows-ui .lyl p { line-height: max(1.28em, var(--ui-line-height, 20px)); }
 .desktop-window-actions {
-  position: fixed; inset: 6px 8px auto auto; z-index: 110; display: flex; gap: 2px;
+  position: fixed; inset: 6px 8px auto auto; z-index: 2147483647; display: flex; gap: 2px;
   color: var(--muted);
 }
-html.desktop-window .top { padding-inline-end: 112px; }
-html.desktop-window #right .rhead { padding-top: 38px; }
+html.desktop-window { --drag-height: 26px; }
+html.desktop-window .app :is(.nav, .top) { padding-top: var(--drag-height); }
+html.desktop-window .top { padding-inline-end: 116px; }
+html.desktop-window #right .rhead { padding-top: 44px; }
+html.desktop-window .lyfs .lyin { padding-top: 44px; }
+html.desktop-window :is(.top, .rhead, .libhead) { cursor: grab; user-select: none; }
+html.desktop-window .search { cursor: text; }
+.window-notices { position: fixed; top: 48px; right: 12px; z-index: 100; max-width: calc(100% - 24px); }
+body:has(#right:not(.hide)) .window-notices { top: 128px; }
 .desktop-window-actions button {
   inline-size: 32px; block-size: 32px; display: grid; place-items: center; border-radius: 6px;
 }
 .desktop-window-actions button:hover { background: var(--hover); }
 .desktop-window-actions [data-window="close"]:hover { background: #c42b32; color: white; }
 .desktop-window-actions svg { width: 15px; height: 15px; }
-.desktop-window-drag { position: fixed; inset: 0 108px auto 0; z-index: 109; height: 10px; }
+.desktop-window-drag { position: fixed; inset: 0 108px auto 0; z-index: 109; height: var(--drag-height); cursor: grab; user-select: none; }
 #desktopResize { position: fixed; right: 0; bottom: 0; z-index: 61; width: 12px; height: 12px; cursor: nwse-resize; touch-action: none; }
 .connection-qr { width: min(100%, 224px); aspect-ratio: 1; flex: none; background: white; }
 .connection-qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
@@ -747,7 +763,7 @@ html.desktop-window #right .rhead { padding-top: 38px; }
 <script src="library-options.js"></script>
 </head>
 <body>
-<div style="position:fixed;top:12px;right:12px;z-index:100;max-width:calc(100% - 24px)">
+<div class="window-notices">
   <div id="addonNotice" role="status" hidden></div>
   <div id="installedUpdateNotice" hidden></div>
   <div id="updateNotice" class="sgrp" style="background:var(--panel, Canvas);padding:10px" hidden></div>
@@ -766,6 +782,12 @@ html.desktop-window #right .rhead { padding-top: 38px; }
   </div>
 </div>
 <div class="app">
+  <div class="desktop-window-drag pywebview-drag-region" id="desktopDrag" aria-hidden="true" hidden></div>
+  <div class="desktop-window-actions" id="desktopActions" aria-label="Window controls" hidden>
+    <button type="button" data-window="minimize" title="Minimize" aria-label="Minimize"><svg class="lu" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button type="button" data-window="maximize" title="Maximize or restore" aria-label="Maximize or restore"><svg class="lu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+    <button type="button" data-window="close" title="Close window" aria-label="Close window"><svg class="lu" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </div>
   <aside class="side">
     <div class="nav">
       <button data-go="home" data-i18n><svg class="lu" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Home</button>
@@ -794,12 +816,6 @@ html.desktop-window #right .rhead { padding-top: 38px; }
       <span class="status" id="status"></span>
       <button type="button" class="round changelog-button" id="changelogBell" title="What's new" aria-label="What's new"><svg class="lu" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="changelog-dot" hidden></span></button>
       <button class="round" data-go="settings" title="Settings"><svg class="lu" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <div class="desktop-window-drag pywebview-drag-region" id="desktopDrag" aria-hidden="true" hidden></div>
-      <div class="desktop-window-actions" id="desktopActions" aria-label="Window controls" hidden>
-        <button type="button" data-window="minimize" title="Minimize" aria-label="Minimize"><svg class="lu" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-        <button type="button" data-window="maximize" title="Maximize or restore" aria-label="Maximize or restore"><svg class="lu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
-        <button type="button" data-window="close" title="Close window" aria-label="Close window"><svg class="lu" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-      </div>
     </div>
     <section class="health-banner" id="healthBanner" aria-labelledby="healthTitle" hidden>
       <div class="health-head"><strong id="healthTitle" data-i18n>Missing dependencies</strong>
@@ -813,8 +829,8 @@ html.desktop-window #right .rhead { padding-top: 38px; }
   </main>
 
   <aside class="rpanel" id="right">
-    <div class="rhead"><b class="rtitle" id="rtitle"></b><button class="chip act" id="rq" data-i18n>Queue</button><button class="chip" id="rr" data-i18n>Recent</button><button class="chip" id="rl" data-i18n>Lyrics</button>
-      <span style="flex:1"></span><button class="ibtn" id="clearQueue" hidden></button><button class="lypill" id="lyfollow2" style="display:none" data-i18n>Follow</button><button class="ibtn lyx" id="lyexp" title="Full-screen lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/></svg></button><button class="ghost ibtn" onclick="toggleRight(false)" title="Close"><svg class="lu" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+    <div class="rhead"><b class="rtitle" id="rtitle"></b><div class="rhead-tabs"><button class="chip act" id="rq" data-i18n>Queue</button><button class="chip" id="rr" data-i18n>Recent</button><button class="chip" id="rl" data-i18n>Lyrics</button></div>
+      <div class="rhead-actions"><button class="ibtn" id="clearQueue" hidden></button><button class="lypill" id="lyfollow2" style="display:none" data-i18n>Follow</button><button class="ibtn lyx" id="lyexp" title="Full-screen lyrics"><svg class="lu" viewBox="0 0 24 24"><path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/></svg></button><button class="ghost ibtn" onclick="toggleRight(false)" title="Close"><svg class="lu" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
     <div class="lytbar" id="lytrans2"></div>
     <div class="rbody" id="rbody"></div>
     <div class="grip" id="rgrip" title="Drag to resize · double-click: normal size"></div>
@@ -864,6 +880,11 @@ const $ = s => document.querySelector(s);
 const libraryCollator = new Intl.Collator(LOCALE, { sensitivity: "base" });
 const windowsUI = /Windows/i.test(navigator.userAgent);
 document.documentElement.classList.toggle("windows-ui", windowsUI);
+function dragSurface(target) {
+  return document.documentElement.classList.contains("desktop-window") &&
+    target.closest("#desktopDrag, .top, .rhead, .libhead") &&
+    !target.closest("button, input, label, a, select, [role=button]");
+}
 function bindDesktopWindow() {
   const windows = windowsUI && window.pywebview?.api?.window_action;
   const linux = window.webkit?.messageHandlers?.desktopWindow;
@@ -880,14 +901,16 @@ function bindDesktopWindow() {
     const button = event.target.closest("[data-window]");
     if (button) action(button.dataset.window);
   };
-  drag.ondblclick = () => action("maximize");
+  document.addEventListener("dblclick", event => {
+    if (dragSurface(event.target)) action("maximize");
+  });
   if (linux) {
     let start = null;
-    drag.onpointerdown = event => {
-      if (event.button !== 0) return;
+    document.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || !dragSurface(event.target)) return;
       start = [event.clientX, event.clientY];
       drag.setPointerCapture(event.pointerId);
-    };
+    });
     drag.onpointermove = event => {
       if (!start || !(event.buttons & 1)) return;
       if (Math.abs(event.clientX - start[0]) + Math.abs(event.clientY - start[1]) <= 3) return;
@@ -3543,7 +3566,7 @@ $("#mini").addEventListener("pointerdown", e => {
 addEventListener("keydown", e => { if (miniOn && e.key === "Escape") miniSet(false); });
 const narrow = matchMedia("(max-width: 1300px)");
 document.addEventListener("pointerdown", e => {
-  if (narrow.matches && !$("#right").classList.contains("hide") && !e.target.closest("#right, #bque, #bnpv, #lyfs, #healthBanner, .menu, .modal-bg")) toggleRight(false);
+  if (narrow.matches && !dragSurface(e.target) && !$("#right").classList.contains("hide") && !e.target.closest("#desktopActions, #right, #bque, #bnpv, #lyfs, #healthBanner, .menu, .modal-bg")) toggleRight(false);
 });
 
 if (localStorage.getItem("right") === "0") $("#right").classList.add("hide");

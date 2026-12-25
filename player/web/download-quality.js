@@ -18,6 +18,7 @@ window.bindDownloadProviders = (form, _t, options = {}) => {
   const field = form.elements.provider_order;
   if (!field) return;
   const names = {account: _t("Connected account")};
+  if (options.netease_available || field.value.split(",").includes("netease")) names.netease = "NetEase (FLAC / MP3)";
   const extensions = options.extensions || {};
   for (const [key, spec] of Object.entries(extensions)) {
     if (/^ext:[a-zA-Z0-9_-]+$/.test(key)) names[key] = spec.name;

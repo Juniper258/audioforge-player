@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.3
+
+- Windows starts the server before monitoring the parent process. A locked pending update no longer blocks startup, and the installer reports optional shortcut failures separately.
+- Window controls stay visible above the queue. Drag from the top edge or, on Linux, empty header areas. Clear queue moves above Close only near the minimum panel width.
+- Centered the music note on the lyrics screen when no cover is available.
+- Searches and downloads use public Mornye sources without opening verification windows.
+- Fixed the Linux save dialog for M3U and M3U8 playlist exports.
+- By default, automatic downloads try NetEase before YouTube Music and YouTube. Change the order or disable NetEase in Download options.
+
 ## 1.2.2
 
 - New profiles try six preset sources, then the connected account. The queue shows when it uses YouTube as a last resort.

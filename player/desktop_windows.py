@@ -32,7 +32,8 @@ SELFCHECK_TOOLS = ("mpv", "ffmpeg", "ffprobe")
 
 def configured_port():
     try:
-        return int(os.environ.get("AF_PLAYER_PORT", DEFAULT_PORT))
+        port = int(os.environ.get("AF_PLAYER_PORT", DEFAULT_PORT))
+        return port if 0 < port <= 65535 else DEFAULT_PORT
     except ValueError:
         return DEFAULT_PORT
 
@@ -57,6 +58,15 @@ def server_failure(boot_log, player_log):
 
 def start_server(root, trial):
     if up():
+        expected = (root / "VERSION").read_text(encoding="ascii").strip()
+        try:
+            with urllib.request.urlopen(URL + "api/updates", timeout=2) as response:
+                version = json.load(response).get("version")
+        except (OSError, ValueError, AttributeError):
+            version = None
+        if version != expected:
+            raise SystemExit(f"Port {PORT} is in use. Quit the other AudioForge version "
+                             "from the system tray and open AudioForge again.")
         return None
     log = store.cache_dir() / "logs" / "player.log"
     boot = windows_startup.log_dir() / "server-boot.log"
@@ -71,7 +81,8 @@ def start_server(root, trial):
         proc = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.PIPE, stdout=sink, stderr=sink,
                                 **platform_compat.process_flags())
     update_launcher.mark_server(trial, proc.pid)
-    for _ in range(300):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
         if proc.poll() is not None:
             break
         if up() and (not trial or up("")):
@@ -157,7 +168,12 @@ def run_headless_wait(proc):
 
 def run_browser(proc, trial):
     windows_startup.log(f"Opening {URL} in the default browser")
-    webbrowser.open(URL)
+    try:
+        if not webbrowser.open(URL):
+            raise OSError("No default browser available")
+    except Exception as error:
+        stop_server(proc)
+        raise SystemExit(f"Cannot open AudioForge in a browser. Set a default browser or install WebView2. {error}") from error
     update_launcher.mark_started(trial)
     try:
         import pystray
@@ -181,7 +197,7 @@ def run_window(root, trial, args=()):
     try:
         import pystray
         import webview
-    except ImportError as error:
+    except Exception as error:
         windows_startup.log(f"Window libraries unavailable: {error!r}")
         return run_browser(proc, trial)
     state = {"quit": False, "window": None, "restart": False}
@@ -198,7 +214,8 @@ def run_window(root, trial, args=()):
         if state["window"] is not None:
             state["window"].destroy()
 
-    icon = pystray.Icon("audioforge-player", tray_image(root), "AudioForge Player",
+    def make_icon():
+        return pystray.Icon("audioforge-player", tray_image(root), "AudioForge Player",
                         pystray.Menu(pystray.MenuItem(tr("Show AudioForge Player"), show, default=True),
                                      pystray.MenuItem(tr("Quit"), quit_app)))
 
@@ -255,30 +272,61 @@ def run_window(root, trial, args=()):
             state["restart"] = True
             quit_app()
 
-    if hasattr(webview, "settings"):
-        webview.settings["ALLOW_DOWNLOADS"] = True
-    icon.run_detached()
-    options = {"minimized": True} if store.read_settings(store.data_dir(), DEFAULTS)["start_minimized"] else {}
-    window = webview.create_window("AudioForge Player", URL, width=1400, height=880, js_api=Bridge(), **options)
-    state["window"] = window
+    import threading
+    icon = None
+    timer = None
+    ready = threading.Event()
 
-    def closing():
-        if state["quit"] or not store.read_settings(store.data_dir(), DEFAULTS)["close_to_tray"]:
-            return True
-        window.hide()
-        return False
+    def loaded():
+        ready.set()
+        update_launcher.mark_started(trial)
+        setup_drop()
 
-    window.events.closing += closing
-    window.events.shown += lambda: update_launcher.mark_started(trial)
-    if hasattr(window.events, "loaded"):
-        window.events.loaded += setup_drop
+    def slow_window():
+        if ready.is_set() or state["quit"]:
+            return
+        windows_startup.log(f"WebView2 did not load in time. Trying {URL} in the browser.")
+        try:
+            if webbrowser.open(URL):
+                update_launcher.mark_started(trial)
+            else:
+                windows_startup.log("No default browser available")
+        except Exception as error:
+            windows_startup.log(f"Browser unavailable: {error!r}")
+
     try:
+        icon = make_icon()
+        if hasattr(webview, "settings"):
+            webview.settings["ALLOW_DOWNLOADS"] = True
+        icon.run_detached()
+        options = {"minimized": True} if store.read_settings(store.data_dir(), DEFAULTS)["start_minimized"] else {}
+        window = webview.create_window("AudioForge Player", URL, width=1400, height=880, js_api=Bridge(), **options)
+        state["window"] = window
+
+        def closing():
+            if state["quit"] or not store.read_settings(store.data_dir(), DEFAULTS)["close_to_tray"]:
+                return True
+            window.hide()
+            return False
+
+        window.events.closing += closing
+        window.events.loaded += loaded
+        timer = threading.Timer(25, slow_window)
+        timer.daemon = True
+        timer.start()
         webview.start(gui="edgechromium", storage_path=str(store.cache_dir() / "webview"), private_mode=False)
     except Exception as error:
+        if timer:
+            timer.cancel()
         import traceback
         windows_startup.log(f"The window failed, using the browser: {error!r}\n{traceback.format_exc()}")
-        icon.stop()
+        if icon is not None:
+            try:
+                icon.stop()
+            except Exception as stop_error:
+                windows_startup.log(str(stop_error))
         return run_browser(proc, trial)
+    timer.cancel()
     icon.stop()
     stop_server(proc)
     if state["restart"]:
@@ -293,9 +341,12 @@ def selfcheck(root):
         try:
             importlib.import_module(name)
         except Exception as error:
+            if name in ("pystray", "webview"):
+                print(f"Browser fallback required for {name}: {error!r}")
+                continue
             problems.append(f"Python module {name} failed to load: {error!r}")
     for tool in SELFCHECK_TOOLS:
-        if not shutil.which(tool):
+        if not (root.parent / "runtime" / "bin" / (tool + ".exe")).is_file():
             problems.append(f"{tool} was not found in {root.parent / 'runtime' / 'bin'}")
     if sys.platform == "win32" and not webview2_installed():
         print("Note: the Microsoft Edge WebView2 runtime is missing; the player will open in your browser.")
@@ -320,12 +371,14 @@ def main(root, args, trial):
     if "--headless" in args:
         return run_headless(root, trial)
     windows_startup.log("Windows media integration (SMTC) is unavailable in this build.")
+    if "--browser" in args:
+        return run_browser(start_server(root, trial), trial)
     return run_window(root, trial, args)
 
 
 def launch(root, args):
     trial = os.environ.pop(update_launcher.TRIAL, "")
-    if not trial:
+    if not trial and "--selfcheck" not in args:
         handed_off = update_launcher.handoff(root, args, PORT)
         if handed_off is not None:
             return handed_off

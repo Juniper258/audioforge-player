@@ -45,7 +45,9 @@ class LogStream:
 def run_owned(port):
     import uvicorn
 
-    server = uvicorn.Server(uvicorn.Config("server:app", host="127.0.0.1", port=port,
+    # Import native extensions before the owner thread blocks reading the Windows pipe.
+    from server import app
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port,
                                            access_log=False, timeout_graceful_shutdown=4))
 
     def watch_owner():

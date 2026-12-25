@@ -290,8 +290,11 @@ def apply_pending(cache, root, start):
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, RuntimeError) as error:
         print(f"Update preparation failed: {error}", flush=True)
     finally:
-        if pending.is_dir():
-            shutil.rmtree(pending)
+        try:
+            if pending.is_dir():
+                shutil.rmtree(pending)
+        except OSError as error:
+            print(f"Pending update cleanup deferred: {error}", flush=True)
     if backup.exists():
         try:
             started = start()

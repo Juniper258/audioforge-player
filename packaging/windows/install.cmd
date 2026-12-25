@@ -7,8 +7,6 @@ if not exist "%AF_HERE%app\VERSION" goto notextracted
 if not exist "%AF_HERE%runtime\python\python.exe" goto notextracted
 set "AF_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%AF_PS%" set "AF_PS=powershell"
-echo Unblocking the downloaded files, this can take a moment...
-"%AF_PS%" -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath $env:AF_HERE -Recurse -Force -File | Unblock-File -ErrorAction SilentlyContinue"
 "%AF_PS%" -NoProfile -ExecutionPolicy Bypass -File "%AF_HERE%install.ps1" %*
 if errorlevel 1 goto failed
 echo.

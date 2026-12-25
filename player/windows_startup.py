@@ -51,6 +51,9 @@ def message_box(title, text):
 
 def report_failure(summary, environ=None, box=message_box):
     log(summary, environ)
+    if "--selfcheck" in sys.argv:
+        print(summary, file=sys.stderr)
+        return
     try:
         box(TITLE, f"{summary}\n\nDetails: {log_path(environ)}")
     except Exception:

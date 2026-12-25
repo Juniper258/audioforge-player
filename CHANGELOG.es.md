@@ -1,5 +1,14 @@
 # Novedades
 
+## 1.2.3
+
+- En Windows, el servidor arranca antes de vigilar el proceso principal. Una actualización pendiente bloqueada ya no impide abrir el reproductor y el instalador avisa por separado si falla algún acceso directo.
+- Los controles de ventana quedan visibles sobre la cola. Puedes arrastrar desde el borde superior y, en Linux, desde los espacios libres de las cabeceras. Vaciar cola queda encima de Cerrar solo cuando el panel está casi al mínimo.
+- La nota musical de la vista de letras queda centrada cuando falta la portada.
+- Las búsquedas y descargas usan las fuentes públicas de Mornye sin abrir ventanas de verificación.
+- En Linux vuelve a abrirse el diálogo para guardar listas en M3U y M3U8.
+- Por defecto, las descargas automáticas prueban NetEase antes de YouTube Music y YouTube. Puedes cambiar el orden o desactivar NetEase en las opciones de descarga.
+
 ## 1.2.2
 
 - Los perfiles nuevos prueban seis fuentes preconfiguradas y después la cuenta conectada. La cola avisa cuando recurre a YouTube como última opción.

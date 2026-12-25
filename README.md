@@ -1,6 +1,8 @@
 # AudioForge Player
 
 AudioForge Player plays a local music library through mpv. The desktop interface runs in a browser or a GTK window. The optional phone server offers remote control and playback in a mobile browser.
+In the desktop app, drag the top edge or double-click it to maximize or restore. On Linux, empty header areas also move the window. Clear queue sits above Close only at panel widths of 270 px or less.
+
 
 AudioForge Player is an independent project. It has no affiliation with any
 third-party service mentioned here. You are responsible for using music you
